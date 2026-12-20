@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>历代地图 · 西湖传说</title>
+<script src="../语言/语言.js?v=cd876a4f" data-ui="../语言/界面.js?v=e0200713" data-names="../语言/名称.js?v=0b118457" data-more="data-en.js?v=ab9db334"></script>
+<link rel="stylesheet" href="../主页/导航.css?v=c15c8c21">
+<link rel="stylesheet" href="style.css?v=42bbe869">
+</head>
+<body>
+<header class="sitebar"><a href="../index.html" aria-label="西湖传说，回首页">西湖传说</a><nav aria-label="网站栏目"><a href="../地图.html">地图浏览</a><a href="../故事.html">故事列表</a><a href="../地图瀑布流/index.html" aria-current="page">历代地图</a><a href="../传说新生/index.html">传说新生</a><a href="../说明.html">项目说明</a></nav><button class="lang" type="button" lang="en">English</button></header>
+<div class="local"><nav id="eras" aria-label="按年代筛选"></nav></div>
+<main>
+  <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+    <input id="q" type="search" placeholder="搜索图名、年代、景区" aria-label="搜索"></label>
+  <section class="scope" aria-labelledby="st">
+    <button id="scopeMap" aria-label="放大查看规划范围图"><img src="img/scope.jpg" width="967" height="969" alt="杭州西湖风景名胜区规划范围图，以颜色标出九大景区"></button>
+    <div>
+      <h1 id="st">西湖的老地图</h1>
+      <p>这里的地图都画到了西湖风景名胜区。这张范围图出自 2026 年获批的总体规划，景区一共 59.64 平方公里，分成九片。想看哪一带，就点哪个景区；点下面的图，可以放大细看。</p>
+      <div id="zones" role="group" aria-label="按景区筛选"></div>
+      <p class="cite">范围图来源：<a href="https://hznews.hangzhou.com.cn/chengshi/content/2026-08/04/content_9271768_0.htm" target="_blank" rel="noopener">杭州网，2026年8月4日</a></p>
+    </div>
+  </section>
+  <div class="bar"><output id="count"></output></div>
+  <section id="wall" aria-label="地图"></section>
+  <p id="none" hidden>没有符合条件的地图。<button id="clear">清除筛选</button></p>
+</main>
+<footer>图名和年代大多照原来的文件名写，每张图画到了哪些景区是我们自己看图判断的，可能有出入。</footer>
+<button id="top" aria-label="回到顶部" hidden><svg viewBox="0 0 24 24"><path d="M12 20V5M5 12l7-7 7 7"/></svg></button>
+
+<dialog id="box" aria-labelledby="bt">
+  <div class="bh"><span>地图</span><button id="close">关闭 <span aria-hidden="true">×</span></button></div>
+  <div id="stage"><img id="pic" alt="" draggable="false"><p id="state" role="status"></p>
+    <button id="prev" aria-label="上一张地图"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button id="next" aria-label="下一张地图"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+    <div class="zoom"><button id="zo" aria-label="缩小">−</button><button id="zf">看全图</button><button id="zi" aria-label="放大">＋</button></div>
+  </div>
+  <div class="info"><div id="pages"></div><h2 id="bt"></h2><p id="src"></p><p id="note"></p><div id="bz"></div></div>
+</dialog>
+<script src="data.js?v=e96d4be9"></script>
+<script src="app.js?v=55330969"></script>
+</body>
+</html>

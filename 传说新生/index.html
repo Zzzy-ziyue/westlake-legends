@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>传说新生 · 西湖传说</title>
+<meta name="description" content="白蛇传、梁祝、济公、苏东坡、钱王的传说在当代的戏曲、影视、动画与实景">
+<script src="../语言/语言.js?v=cd876a4f" data-ui="../语言/界面.js?v=e0200713" data-names="../语言/名称.js?v=0b118457" data-more="data-en.js?v=71e42441"></script>
+<link rel="stylesheet" href="../主页/导航.css?v=c15c8c21">
+<link rel="stylesheet" href="style.css?v=7ed00194">
+</head>
+<body>
+<header class="sitebar"><a href="../index.html" aria-label="西湖传说，回首页">西湖传说</a><nav aria-label="网站栏目"><a href="../地图.html">地图浏览</a><a href="../故事.html">故事列表</a><a href="../地图瀑布流/index.html">历代地图</a><a href="../传说新生/index.html" aria-current="page">传说新生</a><a href="../说明.html">项目说明</a></nav><button class="lang" type="button" lang="en">English</button></header>
+<div class="local"><nav id="nav" aria-label="五个传说"></nav></div>
+<main id="main"></main>
+<footer>这一页是课程作业。图片的版权属于原作者或原发布单位，年份和介绍都根据各条后面的资料写成，2026 年 12 月 20 日查阅。</footer>
+<script src="data.js?v=27ca6b88"></script>
+<script>
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},links=new Map();
+const pics=t=>{const l=PICS.map((p,i)=>EN?[...p.slice(0,4),...PICS_EN[i],p[6]]:p).filter(p=>p[0]===t);if(!l.length)return[];const r=el('div','pics');
+  l.forEach(([,f,w,hh,cap,s,url])=>{const g=el('figure'),i=el('img'),c=el('figcaption','',cap+L('。图：','. Photo: ')),u=el('a','',s);i.src='图片/'+f;i.width=w;i.height=hh;i.alt=cap;i.loading='lazy';g.style.setProperty('--r',w/hh);g.style.setProperty('--w',w+'px');
+    u.href=url;u.target='_blank';u.rel='noopener';c.append(u);g.append(i,c);r.append(g)});return[r]};
+NOW.forEach(g=>{const G=EN?NOW_EN[g.id]:{...g,name:g.id},a=el('a','',G.name),s=el('section'),h=el('div','head'),m=el('a','map',L('在地图上看相关故事','See the stories on the map')),ol=el('ol');
+  a.href='#'+g.id;links.set(s,a);document.querySelector('#nav').append(a);s.id=g.id;m.href='../地图.html#'+encodeURIComponent('人物='+g.who);h.append(el('h2','',G.name),el('p','',G.lead),m);
+  g.items.forEach(([y,k,t,d,...src],n)=>{const zh=t;if(EN){const e=G.items[n];[k,t,d]=e;src=src.map((x,i)=>i%2?x:e[3+i/2]);y=y.replace('、',', ').replace('今天可访','Open today')}const li=el('li'),b=el('div'),h3=el('h3','',t),c=el('p','src',L('资料：','Sources: '));for(let i=0;i<src.length;i+=2){const u=el('a','',src[i]);u.href=src[i+1];u.target='_blank';u.rel='noopener';c.append(i?L('；','; '):'',u)}h3.append(el('small','',k));b.append(h3,el('p','',d),c,...pics(zh));li.append(el('span','year',y),b);ol.append(li)});
+  s.append(h,ol);document.querySelector('#main').append(s)});
+// 顶栏标出正在看的一组
+const mark=()=>{const all=[...links.keys()],end=innerHeight+scrollY>=document.documentElement.scrollHeight-4,now=end?all.at(-1):all.findLast(s=>s.getBoundingClientRect().top<innerHeight*.35)||all[0];links.forEach((a,s)=>s===now?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))};
+addEventListener('scroll',mark,{passive:true});addEventListener('resize',mark);
+try{document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView()}catch{}mark();
+</script>
+</body>
+</html>

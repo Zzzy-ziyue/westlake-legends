@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>地图浏览 · 西湖传说</title>
+<meta name="description" content="杭州西湖风景名胜区九大景区地图">
+<script src="语言/语言.js?v=cd876a4f" data-ui="语言/界面.js?v=e0200713" data-names="语言/名称.js?v=0b118457"></script>
+<link rel="stylesheet" href="主页/导航.css?v=c15c8c21">
+<link rel="stylesheet" href="主页/主页.css?v=1e7cd1fe">
+</head>
+<body>
+<div id="map" tabindex="0" role="application" aria-label="西湖风景名胜区地图。方向键移动，加减号缩放。"><canvas id="base"></canvas><canvas id="over"></canvas><div id="pins"></div><div id="labels"></div></div>
+<header class="sitebar"><a href="index.html" aria-label="西湖传说，回首页">西湖传说</a><nav aria-label="网站栏目"><a href="地图.html" aria-current="page">地图浏览</a><a href="故事.html">故事列表</a><a href="地图瀑布流/index.html">历代地图</a><a href="传说新生/index.html">传说新生</a><a href="说明.html">项目说明</a></nav><button class="lang" type="button" lang="en">English</button></header>
+<aside>
+  <h1>名胜古迹 · 九大景区</h1>
+  <button id="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span>检索故事</span></button>
+  <div id="by" role="group" aria-label="浏览方式"><button aria-pressed="true">按景区</button><button aria-pressed="false">按人物</button></div><button id="how">怎么用</button>
+  <nav id="zones" aria-label="九大景区"></nav>
+  <nav id="people" aria-label="传说人物" hidden></nav>
+  <section id="info" hidden aria-live="polite"></section>
+</aside>
+<div id="legend" aria-label="图例">
+  <p>颜色越深，故事越多</p><ol id="scale"></ol><p class="g"><i></i>空心的，位置是推测的</p>
+  <ul><li style="--c:#ebcfc6"><i></i>建筑</li><li style="--c:#a3cdd2"><i></i>水面</li><li style="--c:#c3d9b3"><i></i>山林</li></ul>
+</div>
+<p id="hint" hidden>点一个图钉，读那里的故事</p>
+<div id="zoom"><button id="zi" aria-label="放大">＋</button><button id="zo" aria-label="缩小">−</button><button id="zf" aria-label="回到全图">全图</button></div>
+<footer>底图数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 贡献者；景区边界据 2026 年公布的规划范围图描绘，仅作示意</footer>
+<dialog id="story" aria-labelledby="sh"><button id="sx" >关闭 <span aria-hidden="true">×</span></button><div id="sc" tabindex="-1" autofocus></div></dialog>
+<script src="主页/底图数据.js?v=c04fb7fe"></script>
+<script src="主页/故事点.js?v=03a58443"></script>
+<script src="主页/人物.js?v=5e1cdaeb"></script>
+<script src="地图瀑布流/data.js?v=e96d4be9"></script>
+<script src="主页/主页.js?v=3c8439f6" data-texts-en="语言/故事.js?v=5c4e4700" data-texts="主页/正文.js?v=5f37a40a"></script>
+</body>
+</html>
