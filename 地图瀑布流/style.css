@@ -65,3 +65,4 @@ dialog::backdrop{background:#25404a66;backdrop-filter:blur(4px)}
  dialog{width:100vw;height:100dvh;border:0;border-radius:0}#prev,#next{width:40px;height:40px}}
 @media(prefers-reduced-motion:reduce){.card{transition:none}}
 .info a{color:var(--deep)}.info small{display:block;font-size:13px;color:var(--soft)}
+#close{font-size:24px;line-height:1}

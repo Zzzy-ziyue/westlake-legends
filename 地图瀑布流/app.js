@@ -50,7 +50,7 @@ function show(){const m=view[cur],p=m.pages[page],t=++token;pic.alt=m.title;
   const put=src=>{pic.src=src;return pic.decode().catch(()=>{})};
   $('#state').textContent=L('正在载入大图…','Loading…');put(p.thumb).then(()=>{if(t!==token)return;fit();
     const big=new Image();big.onload=()=>{if(t===token)put(p.src).then(()=>{if(t===token){fit();$('#state').textContent=''}})};
-    big.onerror=()=>{if(t===token)$('#state').textContent=L('大图载入失败，当前为缩略图','The large image did not load. This is the small one.')};big.src=p.src});
+    big.onerror=()=>{if(t===token)$('#state').textContent=L('高清大图加载失败，当前仅显示缩略图','The large image did not load. This is the small one.')};big.src=p.src});
   document.querySelectorAll('#pages button').forEach((b,i)=>b.setAttribute('aria-pressed',i===page))}
 function open(i){cur=i;page=0;const m=view[i];$('#bt').textContent=`${m.title} · ${yearText(m)}`;$('#src').textContent=L('来源：','Source: ')+m.source;if(m.link){const l=el('a','',L('查看著录','Catalogue record'));l.href=m.link;l.target='_blank';l.rel='noopener';$('#src').append('　',l)}if(m.evidence)$('#src').append(el('small','','依据：'+m.evidence));$('#note').textContent=m.note;$('#bz').replaceChildren(zoneRow(m));
   $('#pages').replaceChildren(...(m.pages.length>1?m.pages.map((p,k)=>{const b=el('button'),g=new Image();g.src=p.thumb;g.alt='';b.ariaLabel=L(`第 ${k+1} 幅`,`Image ${k+1}`);b.append(g);b.onclick=()=>{page=k;show()};return b}):[]));
@@ -71,4 +71,8 @@ stage.addEventListener('pointermove',e=>{const o=pts.get(e.pointerId);if(!o)retu
   pts.set(e.pointerId,[e.clientX,e.clientY])});
 for(const t of ['pointerup','pointercancel'])stage.addEventListener(t,e=>{pts.delete(e.pointerId);if(!pts.size)stage.classList.remove('drag')});
 const z0=decodeURIComponent(location.hash.slice(1));if(ZONES.includes(z0))zone=z0;
+// 切换语言后照原样：筛选、检索词、正在看的大图
+window.keepNow=()=>({era,zone,q:zhOf($('#q').value.trim()),box:$('#box').open?{id:view[cur].id||'',page}:null});
+if(KEPT){({era,zone}=KEPT);$('#q').value=KEPT.q}
 filter();
+if(KEPT?.box){const b=KEPT.box;if(!b.id){view=[SCOPE];open(0)}else{view=list.some(m=>m.id===b.id)?list:MAPS;open(view.findIndex(m=>m.id===b.id));if(b.page){page=b.page;show()}}}

@@ -80,11 +80,12 @@ const at=l=>{const X=l.x*V.k+V.x,Y=l.y*V.k+V.y;return l.lv===0?[X-l.w/2,Y-l.h/2]
 const clearHash=()=>{if(location.hash)history.replaceState(null,'',location.pathname)};
 // 第一次来时提示点图钉，打开过故事后不再出现
 const seen=()=>{$('#hint').hidden=true;try{localStorage.setItem('看过故事','1')}catch{}};
-function openSite(...all){seen();clearHash();const c=$('#sc');c.replaceChildren();
+let NOW=null; // 现在开着的窗口，切换语言时用
+function openSite(...all){NOW={d:'site',all:all.map(s=>s.name)};seen();clearHash();const c=$('#sc');c.replaceChildren();
   const same=(a,b)=>a.stories.map(t=>t.id).join()===b.stories.map(t=>t.id).join(); // 同一标记下列表相同的景点只列一次
   all.filter((s,i)=>all.findIndex(o=>same(o,s))===i).forEach((s,i)=>{const ul=el('ol','list'),h=el('h2','',all.filter(o=>same(o,s)).map(o=>tr(o.name)).join(L('、',', ')));if(!i)h.id='sh';
     s.stories.forEach(t=>{const li=el('li'),b=el('button');b.append(el('b','',sid(t)));b.onclick=()=>openStory(all,s,t);li.append(b);ul.append(li)});
-    c.append(h,el('p','',[tr(s.zone),L(`${s.n} 个故事，点题名阅读`,`${pl(s.n,'story','stories')}, click a title to read`),{大致:L('位置为大致范围','position is approximate'),推定:L('位置为推定','position is our best guess'),待查:L('位置待查','position unknown'),查不到:L('位置待考','position unknown')}[s.acc]].filter(Boolean).join(' · ')));
+    c.append(h,el('p','',[tr(s.zone),L(`收录 ${s.n} 篇故事，点击篇名阅读`,`${pl(s.n,'story','stories')}, click a title to read`),{大致:L('位置为大致范围','position is approximate'),推定:L('位置为推定','position is our best guess'),待查:L('位置待查','position unknown'),查不到:L('位置待考','position unknown')}[s.acc]].filter(Boolean).join(' · ')));
     if(s.note)c.append(el('p','note',L('推定依据：'+s.note,'How we placed it: '+(EN&&NOTES_EN[s.name]))));c.append(ul)});
   if(!$('#story').open)$('#story').showModal();$('#story').classList.remove('read');c.scrollTop=0}
 const textsURL=document.currentScript.dataset[EN?'textsEn':'texts'];let texts;const loadTexts=()=>texts??=new Promise((ok,no)=>{const e=document.createElement('script');e.src=textsURL;e.onload=()=>ok(window.TEXTS);e.onerror=()=>{e.remove();texts=null;no()};document.head.append(e)});
@@ -96,16 +97,16 @@ const tip=el('div');tip.id='tip';tip.popover='auto';$('#story').append(tip);$('#
 function withNotes(x,err){const p=el('p');let rest=x;for(const [a,b] of err){const i=rest.indexOf(a);if(i<0)continue;const k=el('button','err');k.append(...glyphs(a));k.ariaLabel=`${a}，查看备注`;k.popoverTargetElement=tip;
     k.addEventListener('click',()=>{tip.replaceChildren(...glyphs(b));requestAnimationFrame(()=>{const r=k.getClientRects()[0],w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(12,Math.min(innerWidth-w-12,r.left+r.width/2-w/2))+'px';tip.style.top=(r.top-h-8>60?r.top-h-8:r.bottom+8)+'px'})});
     p.append(...glyphs(rest.slice(0,i)),k);rest=rest.slice(i+a.length)}p.append(...glyphs(rest));return p}
-async function openStory(all,s,t,n){const c=$('#sc'),back=el('button','back','← '+L('回到','Back to ')+(all===FOUND?L('检索结果','results'):all===WHO?tr(who.name):all===FROM?FROM.name:tr(s.name)));seen();back.onclick=()=>all===FROM?history.back():all===FOUND?openSearch():all===WHO?$('#story').close():openSite(...all);window.CSS?.highlights?.delete('hit');
+async function openStory(all,s,t,n){NOW={d:'story',from:all===FOUND?'FOUND':all===WHO?'WHO':all===FROM?'FROM':'',all:all.map(x=>x.name),s:s.name,t:t.id,n:typeof n==='number'?n:NOW?.t===t.id&&EN?NOW.n:n};const c=$('#sc'),back=el('button','back','← '+L('回到','Back to ')+(all===FOUND?L('检索结果','results'):all===WHO?tr(who.name):all===FROM?FROM.name:tr(s.name)));seen();back.onclick=()=>all===FROM?history.back():all===FOUND?openSearch():all===WHO?$('#story').close():openSite(...all);window.CSS?.highlights?.delete('hit');
   const top=()=>{$('#story').classList.add('read');c.scrollTop=0},bare=x=>{const h=el('h2','',sid(t));h.id='sh';const f=el('section','from');f.append(el('h3','','出处'),el('p','',t.src.join('；')));c.replaceChildren(back,h,el('p','todo',x),...(EN?[]:[f]));top()};
   history.replaceState(null,'','#故事='+t.id);const mine=c.token={};let list;const wait=!window.TEXTS;if(wait)bare(L('正在载入…','Loading…'));
-  try{const T=await loadTexts();list=(EN?[t.id]:t.ids||[t.id]).flatMap(id=>(T[id]||[]).map(x=>({...x,id})))}catch{if(c.token===mine&&c.contains(back))bare(L('正文没有载入，请检查网络后重试','The story did not load. Please check your connection and try again.'));return}
+  try{const T=await loadTexts();list=(EN?[t.id]:t.ids||[t.id]).flatMap(id=>(T[id]||[]).map(x=>({...x,id})))}catch{if(c.token===mine&&c.contains(back))bare(L('正文加载失败，请检查网络连接后重试','The story did not load. Please check your connection and try again.'));return}
   if(c.token!==mine||(wait&&!c.contains(back)))return;
   if(!list.length){bare('正文校对中');return}
   if(EN)return enStory(c,back,t,list[0],top,all);
-  if(typeof n!=='number')n=Math.max(0,list.findIndex(x=>x.id===(n||t.at)));const d=list[n],h=el('h2','',t.ids?t.title:d.title);h.id='sh';c.replaceChildren(back,h);
-  if(list.length>1){const g=el('div',t.ids?'ver many':'ver');g.role='group';g.ariaLabel='选择版本';c.append(el('p','vt',t.ids?`这个传说有 ${list.length} 篇，点题名换着看`:'两本书里都有，点年份换着看'));list.forEach((x,i)=>{const b=el('button','',t.ids?x.title+(x.v.startsWith('1978')?' · 1978':''):x.v);b.ariaPressed=i===n;b.onclick=()=>{openStory(all,s,t,i).then(()=>$('.ver [aria-pressed=true]').focus({preventScroll:true}))};g.append(b)});c.append(g)}
-  if(d.err.length)c.append(el('p','vt','字下有虚线的，点一下看说明'));const body=el('article');d.text.split('\n').forEach((x,i)=>{body.append(withNotes(x,d.err));
+  if(typeof n!=='number')n=Math.max(0,list.findIndex(x=>x.id===(n||t.at)));NOW.n=n;const d=list[n],h=el('h2','',t.ids?t.title:d.title);h.id='sh';c.replaceChildren(back,h);
+  if(list.length>1){const g=el('div',t.ids?'ver many':'ver');g.role='group';g.ariaLabel='选择版本';c.append(el('p','vt',t.ids?`本传说收录 ${list.length} 种异文，点击篇名切换对比`:'两部典籍均有收录，点击年份切换版本'));list.forEach((x,i)=>{const b=el('button','',t.ids?x.title+(x.v.startsWith('1978')?' · 1978':''):x.v);b.ariaPressed=i===n;b.onclick=()=>{openStory(all,s,t,i).then(()=>$('.ver [aria-pressed=true]').focus({preventScroll:true}))};g.append(b)});c.append(g)}
+  if(d.err.length)c.append(el('p','vt','点击带虚线下划线的字词，可查看校勘与注释'));const body=el('article');d.text.split('\n').forEach((x,i)=>{body.append(withNotes(x,d.err));
     for(const [at,k,name] of d.ill||[])if(at===i){const g=el('img','ill');g.width=1000;g.height=750;g.loading='lazy';g.alt='插画：'+name;g.src=`主页/故事插画/${k}.webp`;body.append(g)}});
   const f=el('section','from');f.append(el('h3','','出处'),...list.filter(x=>x.id===d.id).map(x=>el('p','',x.cite)));c.append(body,f);top();if(all===FOUND)mark(body)}
 
@@ -145,12 +146,12 @@ function snippet(o){const x=o.d.text.replace(/\n/g,' '),i=Math.min(...o.terms.ma
 let hitTerms=[];
 function mark(body){if(!window.CSS?.highlights||!hitTerms.length)return;const R=[],w=document.createTreeWalker(body,4);let n;while(n=w.nextNode())for(const t of hitTerms)for(const m of n.data.matchAll(EN?rx(t,'gi'):new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g'))){const i=m.index;const r=new Range();r.setStart(n,i);r.setEnd(n,i+t.length);R.push(r)}
   CSS.highlights.set('hit',new Highlight(...R))}
-function openSearch(){clearHash();const c=$('#sc'),h=el('h2','',tr('检索故事')),i=el('input'),n=el('p','n'),ul=el('ol','list found');h.id='sh';c.token={};window.CSS?.highlights?.delete('hit');
-  i.type='search';i.value=query;i.placeholder=L('比如：白娘子、断桥','e.g. Lady White, Broken Bridge');i.ariaLabel=tr('检索故事');i.enterKeyHint='search';i.autocomplete='off';n.role='status';
-  let turn=0;const run=async()=>{const q=query=i.value.trim(),me=++turn;if(!q){ul.replaceChildren();n.textContent=L('故事名、地名、人名都可以，只记得几个字也能找。','Type a title, place or name. Part of it is enough.');return}
-    let T;if(!window.TEXTS)n.textContent=L('正在载入…','Loading…');try{T=await loadTexts()}catch{if(me===turn)n.textContent=L('正文没有载入，请检查网络后重试','The stories did not load. Please check your connection and try again.');return}if(me!==turn)return;
+function openSearch(){NOW={d:'search'};clearHash();const c=$('#sc'),h=el('h2','',L('传说名录','Search stories')),i=el('input'),n=el('p','n'),ul=el('ol','list found');h.id='sh';c.token={};window.CSS?.highlights?.delete('hit');
+  i.type='search';i.value=query;i.placeholder=L('输入篇名、地名或人物','e.g. Lady White, Broken Bridge');i.ariaLabel=tr('检索故事');i.enterKeyHint='search';i.autocomplete='off';n.role='status';
+  let turn=0;const run=async()=>{const q=query=i.value.trim(),me=++turn;if(!q){ul.replaceChildren();n.textContent=L('支持故事名、地名与人物检索，支持模糊匹配。','Type a title, place or name. Part of it is enough.');return}
+    let T;if(!window.TEXTS)n.textContent=L('正在载入…','Loading…');try{T=await loadTexts()}catch{if(me===turn)n.textContent=L('正文加载失败，请检查网络连接后重试','The stories did not load. Please check your connection and try again.');return}if(me!==turn)return;
     let r=find(T,q),fz=false;if(!r.length){r=find(T,q,true);fz=r.length>0}
-    n.textContent=!r.length?L('没有找到，换个词试试','Nothing found. Try another word.'):fz?L(`没有完全匹配的，以下 ${r.length} 个故事有相近的词`,`No exact match. ${pl(r.length,'story has','stories have')} a similar word.`):L(`${r.length} 个故事`,pl(r.length,'story','stories'));
+    n.textContent=!r.length?L('未找到匹配结果，请尝试更换关键词。','Nothing found. Try another word.'):fz?L(`未找到完全匹配项，以下为 ${r.length} 条相近结果。`,`No exact match. ${pl(r.length,'story has','stories have')} a similar word.`):L(`${r.length} 个故事`,pl(r.length,'story','stories'));
     ul.replaceChildren(...r.map(o=>{const a=o.e.at.find(a=>a.t.at===o.d.id)||o.e.at[0],li=el('li'),b=el('button'),t=el('b'),p=el('span','snip');t.append(...marked(!EN&&o.e.t.ids?o.e.t.title:o.d.title,o.terms));
       p.append(...marked((!EN&&o.e.t.ids&&o.d.title!==o.e.t.title?`《${o.d.title}》`:'')+snippet(o),o.terms));const w=el('small');w.append(...marked(tr(a.s.name)+' · '+tr(a.s.zone),o.terms));b.append(t,w,p);
       b.onclick=()=>{hitTerms=o.terms;hits=c.scrollTop;if(a.s.lon!=null)focusOn([a.s]);openStory(FOUND,a.s,a.t,o.n)};li.append(b);return li}))};
@@ -162,19 +163,17 @@ $('#story').addEventListener('close',()=>{$('#story').classList.remove('seek');h
 
 // ---- 怎么用 ----
 const touch=matchMedia('(pointer:coarse)').matches;
-function openHelp(){const c=$('#sc'),h=el('h2','',L('怎么用这张地图','How to use this map')),dl=el('dl','help');h.id='sh';c.token={};clearHash();
-  (EN?[['Read a story','Click a red pin on the map, then click a title. When you have finished, click “Close” at the top right.'],
-   ['Zoom in',(touch?'Put two fingers on the map and spread them apart.':'Turn the mouse wheel.')+' You can also use the ＋ button at the bottom right. Zoom in all the way and you will see a drawing of each place.'],
-   ['Move the map',touch?'Put one finger on the map and drag.':'Hold down the left mouse button and drag.'],
-   ['Find a story','Click “Search stories” and type a name, such as “Lady White”.'],
-   ['See one area or one character','Click “By area” or “By character”, then choose a name.'],
-   ['If you lose your place','Click “All” at the bottom right to see the whole map again.']]:
-  [['看故事','点地图上的红色图钉，再点故事的题名。看完点右上角的“关闭”。'],
-   ['把地图放大',(touch?'两根手指按住地图，往外张开。':'滚动鼠标滚轮。')+'也可以点右下角的“＋”。放到最大，会看到每个景点的图画。'],
-   ['移动地图',touch?'一根手指按住地图，往旁边拖。':'按住鼠标左键，往旁边拖。'],
-   ['找一个故事','点“检索故事”，输入名字，比如“白娘子”。'],
-   ['只看一个地方或一个人','点“按景区”或“按人物”，再选名字。'],
-   ['找不到刚才的位置了','点右下角的“全图”，整张地图就回来了。']]).forEach(([a,b])=>dl.append(el('dt','',a),el('dd','',b)));
+function openHelp(){NOW={d:'help'};const c=$('#sc'),h=el('h2','',L('地图使用指南','How to use the map')),dl=el('dl','help');h.id='sh';c.token={};clearHash();
+  (EN?[['Read a story','Click a red marker, then choose a title.'],
+   ['Move the map',(touch?'':'Turn the mouse wheel to zoom. ')+'Use ＋ and − at the bottom right to zoom in and out.'],
+   ['Search stories'],
+   ['One area or one character','Switch between “By area” and “By character” to see a single area or person.'],
+   ['Reset the view','Click “Whole map” at the bottom right to go back to the start.']]:
+  [['读故事','点击红色标记并选择篇目即可阅读。'],
+   ['拖拽地图',(touch?'':'滚动鼠标滚轮，缩放视图。')+'点击右下角“＋”“−”号缩放。'],
+   ['检索故事'],
+   ['只看一个地方或一个人','“按景区”或“按人物”切换维度，聚焦特定区域或角色。'],
+   ['视图复位','点击右下角“返回全图”即可恢复初始范围。']]).forEach(([a,b])=>{dl.append(el('dt','',a));if(b)dl.append(el('dd','',b))});
   c.replaceChildren(h,dl);$('#story').classList.remove('read','seek');if(!$('#story').open)$('#story').showModal();c.scrollTop=0}
 $('#how').onclick=openHelp;
 $('#sx').onclick=()=>$('#story').close();$('#story').onclick=e=>{if(e.target===$('#story'))$('#story').close()};
@@ -257,8 +256,16 @@ function jump(){let h='';try{h=decodeURIComponent(location.hash)}catch{}const [k
   if(k==='人物'){const p=PEOPLE.find(p=>p.name===v);if(p)pickWho(p)}
   else if(k==='景区'){const z=zones.find(z=>z.name===v);if(z)pick(z)}
   else if(k==='故事'){const e=[...ENTRY.values()].find(e=>e.t.id===v||e.t.ids?.includes(v));if(!e)return;const a=e.at.find(a=>a.t.at===v)||e.at[0];if(a.s.lon!=null)focusOn([a.s]);let r='';try{const u=new URL(document.referrer);if(u.origin===location.origin&&history.length>1)r=decodeURIComponent(u.pathname).split('/').pop()}catch{}
-    FROM.name=r==='故事.html'?L('故事列表','the list'):r===''&&document.referrer||r==='index.html'?L('首页','the home page'):'';openStory(FROM.name&&!jumped?FROM:[a.s],a.s,a.t,v.startsWith('XH')?v:undefined);jumped=true;if(!$('#story').open)$('#story').showModal()}}
-addEventListener('hashchange',jump);jump();
+    FROM.name=r==='故事.html'?L('传说名录','the list'):r===''&&document.referrer||r==='index.html'?L('首页','the home page'):'';openStory(FROM.name&&!jumped?FROM:[a.s],a.s,a.t,v.startsWith('XH')?v:undefined);jumped=true;if(!$('#story').open)$('#story').showModal()}}
+addEventListener('hashchange',jump);
+// 切换语言后照原样打开：地图位置、景区或人物、开着的窗口
+window.keepNow=()=>({V,sel:sel?.name,who:who?.name,by:!$('#people').hidden,q:zhOf(query),name:zhOf(FROM.name||''),now:$('#story').open?{...NOW,spot:spotOf('#sc')}:null});
+if(KEPT){const k=KEPT,n=k.now;if(k.sel)pick(zones.find(z=>z.name===k.sel));else if(k.who)pickWho(PEOPLE.find(p=>p.name===k.who));else if(k.by)browse(true);
+  stop();V=clamp({...k.V});drawBase();paint();query=EN?window.TITLES_EN[[...ENTRY.values()].find(e=>e.t.title===k.q)?.t.id]||tr(k.q):k.q;jumped=true;
+  const S=x=>SITES.find(s=>s.name===x),back=p=>{if(!$('#story').open)$('#story').showModal();Promise.resolve(p).then(()=>settle('#sc',n.spot))};
+  if(n?.d==='help')openHelp();else if(n?.d==='search')openSearch();else if(n?.d==='site')back(openSite(...n.all.map(S)));
+  else if(n?.d==='story'){FROM.name=EN?{传说名录:'the list',首页:'the home page'}[k.name]||k.name:{'the list':'传说名录','the home page':'首页'}[k.name]||k.name;const s=S(n.s),t=s.stories.find(t=>t.id===n.t);NOW={t:n.t,n:n.n};back(openStory({FOUND,WHO,FROM}[n.from]||n.all.map(S),s,t,n.n))}
+}else jump();
 try{$('#hint').hidden=!!localStorage.getItem('看过故事')||$('#story').open}catch{$('#hint').hidden=$('#story').open}
 // 切换语言时记住正在看的景区或人物；故事本来就在网址里
 window.whereNow=()=>$('#story').open?'':sel?'景区='+sel.name:who?'人物='+who.name:'';

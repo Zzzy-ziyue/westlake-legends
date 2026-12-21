@@ -1,0 +1,124 @@
+// 3D 漫游页的界面。场景和镜头在 view.js、route.js；故事直接用网站的 主页/故事点.js 和正文，这里不另存一份。
+import {stations,bridges} from './route.js';
+import {createView} from './view.js';
+import {local} from './land.js';
+import {Vector3} from '../vendor/three.module.min.js';
+const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+// 3D 里的地点对应网站上的哪些景点（写 主页/故事点.js 里的全名），先写的故事先列；没写的按同名景点找
+const AT={断桥:['断桥','白堤'],保俶塔:['保俶塔','宝石山'],岳王庙:['岳王庙（岳坟）'],净慈寺:['运木古井','净慈寺（南屏晚钟）'],平湖秋月:['平湖秋月','孤山'],双峰插云:['五仙石（南高峰）'],灵隐寺与飞来峰:['灵隐寺','飞来峰'],吴山城隍阁:['吴山城隍庙'],虎跑:['虎跑泉'],西湖全景:['西湖']};
+const first={岳王庙:'XH-082',苏堤:'XH-020',三潭印月:'XH-026'},title=t=>EN?TITLES_EN[t.id]:t.title;
+const storiesAt=n=>{const l=(AT[n]||[n]).flatMap(k=>SITES.find(s=>s.name===k)?.stories||[]);return l.sort((a,b)=>(b.id===first[n])-(a.id===first[n]))};
+const hash=()=>{try{return decodeURIComponent(location.hash.slice(1))}catch{return''}};
+// 二十处都在路线上，次序照 route.js。值为 [名称, 坐标名, 标记离地的高度]
+const END=stations.length,TIP={断桥:12,保俶塔:100,平湖秋月:18,苏小小墓:14,岳王庙:32,曲院风荷:17,双峰插云:29,灵隐寺与飞来峰:['灵隐寺',68],龙井:28,虎跑:29,六和塔:125,八卦田:13,吴山城隍阁:['城隍阁',98],柳浪闻莺:29,雷峰塔:151,净慈寺:30,花港观鱼:17,苏堤:['压堤桥',10],湖心亭:28,三潭印月:8};
+const PLACES=stations.map(([n])=>[n,...[TIP[n]].flat().length>1?TIP[n]:[n,TIP[n]]]);
+const OLD={断桥残雪:'断桥',苏堤春晓:'苏堤',小瀛洲:'三潭印月',南屏晚钟:'净慈寺',雷峰夕照:'雷峰塔'}; // 以前用过的名称
+let view,here='',story=null,texts,free=false,at=0,seen=0; // free：自由探索；at：第几站，END 为终点的全湖
+
+// ---- 左下：地点和那里的故事 ----
+const thumb=t=>{const i=el('img');i.width=56;i.height=42;i.alt='';i.loading='lazy';i.src=`data/小图/${t.id}.webp`;i.onerror=()=>i.remove();return i};
+function card(){const going=!!view&&!view.arrived&&!!view.start,all=free&&here==='西湖全景';
+  $('card').classList.toggle('going',going);$('ordinal').textContent=going?L('前往','Heading to'):!free&&at<END?`${at+1} / ${END}`:'';$('place').textContent=tr(here);$('back').hidden=!free||all;
+  $('places').hidden=!all||going;$('stories').hidden=all||going;
+  if($('stories').dataset.of!==here){$('stories').dataset.of=here;$('stories').replaceChildren(...storiesAt(here).map(t=>{const li=el('li'),b=el('button');b.append(...(t.pic?[thumb(t)]:[]),el('span','',title(t)));b.onclick=()=>read(t);li.append(b);return li}));$('stories').scrollTop=$('stories').scrollLeft=0}}
+
+// ---- 下方：路线 ----
+const dots=stations.map(([n],i)=>{const b=el('button');b.ariaLabel=`${i+1} ${tr(n)}`;b.title=tr(n);b.onclick=()=>go(i);$('dots').append(b);return b});
+// 下一步去哪里：还在路上就继续去那一站，走完二十站看全湖，再往后从头走
+const onward=()=>view?.arrived===false&&!view.moving?at:at<END?at+1:0;
+const ahead=()=>{const n=onward();return n===0&&at===END?L('再走一遍','Start again'):n===END?L('看全湖','See the whole lake'):L('下一站 ','Next: ')+tr(stations[n][0])};
+function bar(){document.body.classList.toggle('free',free);$('toTour').ariaPressed=!free;$('toFree').ariaPressed=free;
+  dots.forEach((b,i)=>{b.classList.toggle('past',i<at);i===at?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current')});$('prev').disabled=at===0;$('next').firstChild.textContent=ahead();mini()}
+
+// ---- 右侧：读故事 ----
+const load=()=>texts??=new Promise((ok,no)=>{const e=el('script'),d=$('texts').dataset;e.src=EN?d.textsEn:d.texts;e.onload=()=>ok(window.TEXTS);e.onerror=()=>{e.remove();texts=null;no()};document.head.append(e)});
+const it=(e,x)=>{x.split(/\*([^*]+)\*/).forEach((s,i)=>e.append(i%2?el('em','',s):s));return e};
+let resume=false;
+async function read(t){if(!story)resume=!!view?.tour;halt();story=t;const b=$('rb'),h=el('h2','',title(t));h.id='rh';b.replaceChildren(h,el('p','wait',L('正在载入…','Loading…')));$('read').hidden=false;document.body.classList.add('reading');inset();b.scrollTop=0;b.focus({preventScroll:true});
+  history.replaceState(null,'','#故事='+t.id);
+  let T;try{T=await load()}catch{if(story===t)b.lastChild.textContent=L('正文加载失败，请检查网络连接后重试','The story did not load. Please check your connection and try again.');return}
+  if(story!==t)return;const d=T[EN?t.id:t.at||t.ids?.[0]||t.id][0],a=el('article'),put=i=>{for(const x of d.ill||[])if(x[0]===i){const g=el('img');g.width=1000;g.height=750;g.loading='lazy';g.alt=EN?'Illustration for “'+d.title+'”':'插画：'+x[2];g.src=`../主页/故事插画/${x[1]}.webp`;a.append(g)}};
+  if(EN)d.P.forEach(([k,x],i)=>{if(k==='v'){const q=el('blockquote');x.split('\n').forEach(l=>{if(l.trim())q.append(it(el('p'),l.trim()))});a.append(q)}else a.append(it(el(k==='h'?'h3':'p'),x));put(i)});
+  else d.text.split('\n').forEach((x,i)=>{a.append(el('p','',x));put(i)});
+  const m=el('a','go',t.ids?L('到地图上看其他异文','Open on the map'):L('在地图上打开','Open on the map'));m.href='../地图.html#故事='+t.id;b.replaceChildren(h,a,el('p','cite',d.cite),m,...onto(t))}
+// 读完以后：同一处还有故事就接着读，没有就去下一站
+function onto(t){const l=storiesAt(here),n=l[l.indexOf(t)+1],b=el('button','onto');if(n&&l.includes(t)){b.append(el('small','',L('下一篇','Next story')),el('b','',title(n)));b.onclick=()=>read(n)}
+  else if(free||!document.body.classList.contains('ready3d')&&at===END-1)return[];else{b.append(el('b','',ahead()));b.onclick=()=>{const r=resume;go(onward());if(r)play(true)}}return[b]}
+function shut(){if($('read').hidden)return;story=null;$('read').hidden=true;document.body.classList.remove('reading');inset();history.replaceState(null,'',location.pathname);$('lake').focus({preventScroll:true});if(resume&&!free)play(true);resume=false}
+const inset=()=>{const r=$('read'),small=innerWidth<=856;view?.inset?.(r.hidden?0:small?r.offsetHeight:r.offsetWidth+32,small)};addEventListener('resize',inset);
+$('read').querySelector('.x').onclick=()=>shut();
+
+// ---- 镜头 ----
+const play=on=>{if(view?.toggleTour)playing(view.toggleTour(on))},halt=()=>{view?.hold?.();playing(false)},playing=t=>{$('tour').textContent=tr(t?'暂停':'自动漫游');$('tour').ariaPressed=t};
+// 沿线漫游：去第 i 站，自动漫游的状态不变
+function go(i,now){if(!view)return;resume=false;shut();free=false;at=i;if(i<END){here=stations[i][0];view.station(i*2,now)}else{here='西湖全景';halt();view.overview(now)}bar();card()}
+// 自由探索：去 PLACES 里的一处，不写就看全湖
+function visit(p,now){if(!view?.overview)return;resume=false;shut();halt();free=true;here=p?p[0]:'西湖全景';const i=PLACES.indexOf(p);if(i>=0)at=i;p?view.visitStop(i,now):view.overview(now);bar();card()}
+$('prev').onclick=()=>go(Math.max(0,at-1));$('next').onclick=()=>go(onward());
+$('tour').onclick=()=>{if(!view)return;const on=!view.tour;if(on&&at===END)go(0);play(on)};
+$('toTour').onclick=()=>free&&go(at===END?0:at);$('toFree').onclick=()=>free||visit();$('back').onclick=()=>visit();
+$('in').onclick=()=>view?.zoom?.(.76);$('out').onclick=()=>view?.zoom?.(1.31);
+$('places').append(...PLACES.map(p=>{const b=el('button','',tr(p[0]));b.onclick=()=>visit(p);return b}));
+
+// ---- 画面上的标记：和故事地图一样的水滴，颜色越深故事越多，尖端落在景点上 ----
+const DROP='<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 31C10 23 1.5 19.500 1.5 11.500a10.500 10.500 0 0 1 21 0C22.500 19.500 14 23 12 31Z"/></svg>';
+const tone=n=>[[1,'#efb9b8'],[2,'#e08d92'],[3,'#c2455a'],[5,'#9a2f45'],[8,'#621a2b']].findLast(l=>n>=l[0])[1]; // 同 主页.js 的 LEVEL
+const marks=PLACES.map((p,i)=>{const b=el('button','mark'),t=el('span','',tr(p[0]));b.innerHTML=DROP;b.append(t);b.style.setProperty('--c',tone(storiesAt(p[0]).length||1));b.ariaLabel=b.title=tr(p[0]);b.tabIndex=-1;b.onclick=()=>free?visit(p):go(i);$('markers').append(b);
+  return{b,p,v:new Vector3(),on:false,text:false,side:1,seen:null,miss:0,off:-1e3}}),v=new Vector3();
+const UI=['mode','top','zoom','seasons','card','walk','mini','read'].map($);
+let was='',last;
+function redraw(s){last=s;const{camera,pose,map,flight,arrived}=s;
+  view.moving=flight;const key=[flight,arrived,at,here,free].join();if(key!==was){was=key;card();bar()}
+  place();
+  if(me){const c=camera.position,[l,t,W,H]=MAP,k=H/267*1.25,m=k*8;me.setAttribute('transform',`translate(${Math.max(l+m,Math.min(l+W-m,c.x))} ${Math.max(t+m,Math.min(t+H-m,c.z))}) rotate(${-pose[4]}) scale(${k})`)}}
+// 被挡住的不显示；互相重叠、压到界面的，先换名称的左右位置，再收起名称，最后才整个隐藏
+const hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+function place(){const {camera,pose,map,flight}=last,w=$('lake').clientWidth,h=$('lake').clientHeight,all=here==='西湖全景',k=innerWidth<=856?.72:all?.85:1,near=[],ask=[];
+  if(!flight&&(free||all))for(const m of marks){const {p}=m,[x,z]=map.pts[p[1]];m.v.set(x,map.ground(x,z)+p[2],z);const d=m.v.distanceTo(camera.position);
+    m.lit=p[0]===here;if(m.lit&&d<900||!all&&!m.lit&&d>3200)continue;v.copy(m.v).project(camera);m.x=w*(v.x+1)/2;m.y=h*(1-v.y)/2;
+    if(v.z>1||v.z<0||m.x<12||m.x>w-12||m.y<30||m.y>h-4)continue;m.w||=m.b.lastChild.offsetWidth;m.d=d*(m.on?.8:1);near.push(m);const W=m.w;
+    ask.push({id:m,at:m.v.clone(),points:[[0,-1],[0,-20*k],[-7*k,-22*k],[7*k,-22*k],[14*k+4,-20*k],[14*k+W,-20*k],[-14*k-4,-20*k],[-14*k-W,-20*k]]})}
+  view.watch(ask);
+  const o=$('markers').getBoundingClientRect(),taken=near.length?UI.map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>[r.left-o.left-4,r.top-o.top-4,r.right-o.left+4,r.bottom-o.top+4]):[],ui=taken.length;
+  near.sort((a,b)=>b.lit-a.lit||a.d-b.d);const show=new Map();
+  // 先放水滴，再放名称，名称不会挤掉别处的水滴
+  const now=performance.now();for(const m of near){const {x,y}=m,r=[x-9*k,y-30*k,x+9*k,y];if(!m.seen||now-m.off<400||!m.seen.drop||taken.some((t,i)=>hit(r,i<ui||!all?t:[t[0]+5,t[1]+8,t[2]-5,t[3]-8])))continue;taken.push(r);show.set(m,0)}
+  for(const m of show.keys())for(const s of [m.side,-m.side]){const a=m.x+s*(13*k+2),b=a+s*m.w,r=[Math.min(a,b),m.y-31*k,Math.max(a,b),m.y-31*k+21];if(r[0]<6||r[2]>w-6||!m.seen[s]||taken.some(t=>hit(r,t)&&!(t[0]===m.x-9*k&&t[3]===m.y)))continue;taken.push(r);m.side=s;show.set(m,1);break}
+  for(const m of marks){const on=show.has(m),c=m.b.classList;if(near.includes(m))m.b.style.transform=`translate(${m.x-12}px,${m.y-31}px)`;
+    if(on!==m.on){m.on=on;if(!on){m.off=performance.now();setTimeout(()=>last&&place(),420)}c.toggle('on',on);m.b.tabIndex=on?0:-1}if(!near.includes(m))m.seen=null;if(!on)continue;m.b.style.setProperty('--k',k);c.toggle('named',!!show.get(m));c.toggle('left',m.side<0);c.toggle('lit',m.lit)}}
+// 遮挡查询的结果：第一次直接用；以后要连续两次不同才改，免得在树梢屋角来回闪
+function sight(seen){for(const [m,q] of seen){const now={drop:q[0]&&q[1]&&q[2]+q[3]>0,1:q[4]&&q[5],[-1]:q[6]&&q[7]};if(!m.seen){m.seen=now;m.miss=0;continue}
+    const same=['drop',1,-1].every(k=>now[k]===m.seen[k]);if(same)m.miss=0;else if(++m.miss>1){m.seen=now;m.miss=0}}
+  if(last)place();return marks.some(m=>m.miss)}
+
+// ---- 四季、景点表、其他按钮 ----
+const tint=['#e7a3a8','#8fb98a','#d9924f','#a9c4d4'],season=[...'春夏秋冬'].map((x,i)=>{const b=el('button','',tr(x));b.style.setProperty('--c',tint[i]);b.ariaPressed=!i;b.onclick=()=>change(i);$('seasons').append(b);return b});
+function change(i,now){if(!view?.setSeason)return;view.setSeason(i,now);season.forEach((b,j)=>b.ariaPressed=j===i)}
+// 右下角的小地图：两种游览方式都画全部二十处；虚线是路线，深色扇形是镜头的位置和方向
+const MAP=[-5150,-2560,6950,8080],NUDGE={断桥:[60,40],保俶塔:[-70,-40],苏小小墓:[60,0],岳王庙:[-40,-60],曲院风荷:[-60,40],雷峰塔:[40,-40],净慈寺:[40,90],柳浪闻莺:[0,0]};let me; // NUDGE：圆点挨得太近，稍微挪开
+function chart(){const {lake,pts}=view.map,d=lake.polygons.flat().map(r=>'M'+r.map(p=>local(p).map(Math.round).join(',')).join('L')+'Z').join('')+view.map.region.map.water[0].map(r=>'M'+r.map(p=>p.join(',')).join('L')+'Z').join('');
+  const spot=([n,p])=>{const [x,z]=pts[p],[a,b]=NUDGE[n]||[0,0];return[x+a,z+b]},way=PLACES.flatMap(p=>p[0]==='苏堤'?[...bridges].reverse().map(b=>pts[b]):[spot(p)]).map(p=>p.join(',')).join(' ');
+  $('map').innerHTML=`<svg viewBox="${MAP.join(' ')}" aria-hidden="true"><path d="${d}" fill-rule="evenodd"/><polyline points="${way}"/><path id="me" d="M0 0L-9 -19A21 21 0 0 1 9 -19Z"/>${PLACES.map((p,i)=>{const [x,z]=spot(p);return `<g transform="translate(${x} ${z})"><title>${tr(p[0])}</title><circle/><text>${i+1}</text></g>`}).join('')}</svg>`;
+  me=$('me');[...$('map').querySelectorAll('g')].forEach((g,i)=>{g.onclick=()=>free?visit(PLACES[i]):go(i);g.onmouseenter=()=>$('spot').textContent=tr(PLACES[i][0]);g.onmouseleave=()=>$('spot').textContent=''});mini()}
+function mini(){const g=$('map').querySelector('svg');if(!g)return;[...g.querySelectorAll('g')].forEach((e,i)=>{e.classList.toggle('on',PLACES[i][0]===here);e.classList.toggle('past',!free&&i<at)})}
+for(const d of document.querySelectorAll('dialog')){d.querySelector('.x').onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close()}}
+$('help').onclick=()=>$('about').showModal();$('expand').hidden=!document.fullscreenEnabled;
+$('expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen();
+document.addEventListener('fullscreenchange',()=>$('expand').textContent=tr(document.fullscreenElement?'退出全屏':'全屏'));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))shut();if(!view?.overview||document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('#read'))return;if(e.key===' '&&e.target.closest('button,a'))return;
+  const f={1:()=>change(0),2:()=>change(1),3:()=>change(2),4:()=>change(3),ArrowUp:()=>view.rotate(0,32),ArrowDown:()=>view.rotate(0,-32),ArrowLeft:()=>view.rotate(-38,0),ArrowRight:()=>view.rotate(38,0),'-':$('out').onclick,'+':$('in').onclick,'=':$('in').onclick,' ':()=>free||$('tour').onclick()}[e.key];if(f){e.preventDefault();f()}});
+
+// ---- 打开页面：#景点=断桥、#故事=XH-013 直接到那里 ----
+const placeOf=id=>PLACES.findIndex(([n])=>storiesAt(n).some(t=>t.id===id)),[k,q]=hash().split('=');
+let goal=k==='故事'?placeOf(q):k==='景点'?PLACES.findIndex(([n])=>n===(OLD[q]||q)):-1;const whole=q==='西湖全景'||k==='故事'&&goal<0&&storiesAt('西湖全景').some(t=>t.id===q);
+if(goal<0)goal=0;at=goal;here=stations[at][0];
+const want=k==='故事'&&SITES.flatMap(s=>s.stories).find(t=>t.id===q),still=i=>$('still').style.backgroundImage=`url("data/stops/${i+1}.jpg?v=3")`;
+window.whereNow=()=>story?'故事='+story.id:here?'景点='+here:'';
+window.keepNow=()=>({free,at,here,arrived:view?.arrived,pose:view?.pose,season:view?.season||0,story:story?.id,spot:story?spotOf('#rb'):null,open:document.querySelector('dialog[open]')?.id});
+still(at);bar();
+try{view=await createView($('lake'),{manual:()=>playing(false),next(){go(at+1)},sight},redraw);chart();
+  const k=KEPT;if(k?.pose){if(!k.free)go(k.at,true);else {at=k.at;visit(PLACES.find(p=>p[0]===k.here),true)}if(k.arrived){view.setPose(k.pose)}change(k.season,true)}
+  else if(whole)visit(null,true);else go(goal,true);
+  view.start();requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add('ready3d')));if(want)read(want).then(()=>KEPT?.spot&&settle('#rb',KEPT.spot));if(KEPT?.open)$('help').click()
+}catch(error){console.error(error); // 打不开三维时，用各站的静态图，故事照样能读
+  document.body.classList.add('stills');view={arrived:true,station(s){still(s>>1);$('next').disabled=at===END-1}};go(at);if(want)read(want)}
