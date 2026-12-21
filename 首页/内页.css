@@ -16,3 +16,8 @@ dl{margin:0 0 18px}dt{font:400 20px/1.6 var(--title);margin-top:16px}dd{margin:2
 .say{margin:14px 0 0;font-size:17px;line-height:1.8}
 .cup{margin:22px 0 20px}.cup img{display:block;width:100%;max-width:591px;height:auto;border-radius:8px}.cup figcaption{margin-top:8px;font-size:14px;line-height:1.6;color:var(--soft)}
 html[lang=en] .doc{line-height:1.75}html[lang=en] .list b{font-size:19px;line-height:1.3}
+
+/* 手机操作：按钮高度够手指点，点过不留变色 */
+button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+@media(max-width:760px){#z{overscroll-behavior-x:contain}#z::-webkit-scrollbar{display:none}#z button{min-height:42px}#z button,#z{touch-action:pan-x pan-y}.side nav a{display:flex;align-items:center;min-height:40px;border-radius:20px}}
+@media(hover:none){#z button[aria-pressed=false]:hover{border-color:var(--line);color:inherit}#z button:active{background:#e2eeeb}}

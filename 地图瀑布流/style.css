@@ -66,3 +66,7 @@ dialog::backdrop{background:#25404a66;backdrop-filter:blur(4px)}
 .info a{color:var(--deep)}.info small{display:block;font-size:13px;color:var(--soft)}
 #close{font-size:24px;line-height:1}
 @media(max-width:700px){html[lang=en] #eras span{font-size:13px;white-space:normal;text-align:center;line-height:1.15;min-height:30px;display:grid;place-items:center}}
+/* 手机操作：按钮高度够手指点，点过不留变色 */
+button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+@media(max-width:700px){#zones button{min-height:40px}#close{width:42px;height:42px;padding:0}#prev,#next{width:44px;height:44px}.zoom button{height:44px}#pages{overscroll-behavior-x:contain}}
+@media(hover:none){#zones [aria-pressed=false]:hover{border-color:var(--line);color:inherit}#zones button:active{background:var(--cream)}}

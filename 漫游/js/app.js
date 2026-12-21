@@ -8,6 +8,10 @@ const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElem
 const AT={断桥:['断桥','白堤'],保俶塔:['保俶塔','宝石山'],岳王庙:['岳王庙（岳坟）'],净慈寺:['运木古井','净慈寺（南屏晚钟）'],平湖秋月:['平湖秋月','孤山'],双峰插云:['五仙石（南高峰）'],灵隐寺与飞来峰:['灵隐寺','飞来峰'],吴山城隍阁:['吴山城隍庙'],虎跑:['虎跑泉'],西湖全景:['西湖']};
 const first={岳王庙:'XH-082',苏堤:'XH-020',三潭印月:'XH-026'},title=t=>EN?TITLES_EN[t.id]:t.title;
 const storiesAt=n=>{const l=(AT[n]||[n]).flatMap(k=>SITES.find(s=>s.name===k)?.stories||[]);return l.sort((a,b)=>(b.id===first[n])-(a.id===first[n]))};
+// 显示的站名：保俶塔一站并入了宝石山的故事，两个地名都写出来
+const nameOf=n=>n==='保俶塔'?L('宝石山·保俶塔','Baoshi Hill and Baochu Pagoda'):tr(n);
+// 故事属于并进来的另一处景点（如断桥一站里的白堤），篇名又看不出来时，写出那处的地名
+const whereOf=(t,n)=>{const s=SITES.find(s=>s.stories.includes(t)),k=s?.name.replace(/（.*/,'');return!k||n==='西湖全景'||(n==='保俶塔'?'宝石山·保俶塔':n).includes(k)||t.title.includes(k)||AT[n]?.[0]===s.name?'':EN?tr(s.name):k};
 const hash=()=>{try{return decodeURIComponent(location.hash.slice(1))}catch{return''}};
 // 二十处都在路线上，次序照 route.js。值为 [名称, 坐标名, 标记离地的高度]
 const TIP={断桥:12,保俶塔:100,平湖秋月:18,苏小小墓:14,岳王庙:32,曲院风荷:17,双峰插云:29,灵隐寺与飞来峰:['灵隐寺',68],龙井:28,虎跑:29,六和塔:125,八卦田:13,吴山城隍阁:['城隍阁',98],柳浪闻莺:29,雷峰塔:151,净慈寺:30,花港观鱼:17,苏堤:['压堤桥',10],湖心亭:28,三潭印月:8};
@@ -26,14 +30,14 @@ let view,here='',story=null,texts,free=false,at=0,seen=0; // free：自由探索
 // ---- 左下：地点和那里的故事 ----
 const thumb=t=>{const i=el('img');i.width=56;i.height=42;i.alt='';i.loading='lazy';i.src=`data/小图/${t.id}.webp`;i.onerror=()=>i.remove();return i};
 function card(){const going=!!view&&!view.arrived&&!!view.start,all=free&&here==='西湖全景';
-  $('card').classList.toggle('going',going);$('ordinal').textContent=going?L('前往','Heading to'):!free&&at<END?`${at+1} / ${END}`:'';$('place').textContent=tr(here);$('back').hidden=!free||all;
-  const about=!free&&at===0&&(line.intro3d||line.intro);$('about').hidden=!about;$('about').textContent=about?tr(about):'';
+  $('card').classList.toggle('going',going);$('ordinal').textContent=going?L('前往','Heading to'):!free&&at<END?L(`第 ${at+1} 站，共 ${END} 站`,`Stop ${at+1} of ${END}`):'';$('place').textContent=nameOf(here);$('back').hidden=!free||all;
+  const about=!free&&at===0&&(line.intro3d||line.intro);$('intro').hidden=!about;$('intro').textContent=about?tr(about):'';
   $('places').hidden=!all||going;$('stories').hidden=all||going;
-  const of=here+(free?'':line.name);if($('stories').dataset.of!==of){$('stories').dataset.of=of;$('stories').replaceChildren(...listAt(here).map(t=>{const li=el('li'),b=el('button');b.append(...(t.pic?[thumb(t)]:[]),el('span','',title(t)));b.onclick=()=>read(t);li.append(b);return li}));$('stories').scrollTop=$('stories').scrollLeft=0}}
+  const of=here+(free?'':line.name);if($('stories').dataset.of!==of){$('stories').dataset.of=of;$('stories').replaceChildren(...listAt(here).map(t=>{const li=el('li'),b=el('button');b.append(...(t.pic?[thumb(t)]:[]),el('span','',title(t)));const w=whereOf(t,here);if(w)b.lastChild.append(el('small','',w));b.onclick=()=>read(t);li.append(b);return li}));$('stories').scrollTop=$('stories').scrollLeft=0}}
 
 // ---- 下方：路线 ----
 let dots=[];
-function lay(){dots=way.map((_,i)=>{const n=nth(i),b=el('button');b.ariaLabel=`${i+1} ${tr(n)}`;b.title=tr(n);b.onclick=()=>go(i);return b});$('dots').replaceChildren(...dots)}
+function lay(){dots=way.map((_,i)=>{const n=nth(i),b=el('button');b.ariaLabel=`${i+1} ${nameOf(n)}`;b.title=nameOf(n);b.onclick=()=>go(i);return b});$('dots').replaceChildren(...dots)}
 function setLine(l){line=l;way=l.in3d.map(s=>stations.findIndex(([n])=>n===s.at));END=way.length;$('line').textContent=tr(l.name);[...$('lines').children].forEach((li,i)=>li.firstChild.setAttribute('aria-pressed',LINES[i]===l));lay()}
 // 线路选单：点开后列出各条线路和站数，选好、点别处或按 Esc 就收起
 const unfold=on=>{$('lines').hidden=!on;$('line').ariaExpanded=on};
@@ -44,7 +48,7 @@ $('route').addEventListener('keydown',e=>{const l=[...$('lines').querySelectorAl
   if(e.key==='Escape'){unfold(false);$('line').focus()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){unfold(true);l[(i+(e.key==='ArrowDown'?1:i<0?0:-1)+l.length)%l.length].focus();e.preventDefault()}else return;e.stopPropagation()});
 // 下一步去哪里：还在路上就继续去那一站，走完最后一站看全湖，再往后从头走
 const onward=()=>view?.arrived===false&&!view.moving?at:at<END?at+1:0;
-const ahead=()=>{const n=onward();return n===0&&at===END?L('再走一遍','Start again'):n===END?L('看全湖','See the whole lake'):L('下一站 ','Next: ')+tr(nth(n))};
+const ahead=()=>{const n=onward();return n===0&&at===END?L('再走一遍','Start again'):n===END?L('看全湖','See the whole lake'):L('下一站 ','Next: ')+nameOf(nth(n))};
 function bar(){$('route').hidden=free;if(free)unfold(false);document.body.classList.toggle('free',free);$('tip').hidden=!free||dragged;$('toTour').ariaPressed=!free;$('toFree').ariaPressed=free;
   dots.forEach((b,i)=>{b.classList.toggle('past',i<at);i===at?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current')});$('prev').disabled=at===0;$('next').firstChild.textContent=ahead();mini()}
 
@@ -76,12 +80,12 @@ $('prev').onclick=()=>go(Math.max(0,at-1));$('next').onclick=()=>go(onward());
 $('tour').onclick=()=>{if(!view)return;const on=!view.tour;if(on&&at===END)go(0);play(on)};
 $('toTour').onclick=()=>free&&go(at===END?0:at);$('toFree').onclick=()=>free||visit();$('back').onclick=()=>visit();
 $('in').onclick=()=>view?.zoom?.(.76);$('out').onclick=()=>view?.zoom?.(1.31);
-$('places').append(...PLACES.map(p=>{const b=el('button','',tr(p[0]));b.onclick=()=>visit(p);return b}));
+$('places').append(...PLACES.map(p=>{const b=el('button','',nameOf(p[0]));b.onclick=()=>visit(p);return b}));
 
 // ---- 画面上的标记：和故事地图一样的水滴，颜色越深故事越多，尖端落在景点上 ----
 const DROP='<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 31C10 23 1.5 19.500 1.5 11.500a10.500 10.500 0 0 1 21 0C22.500 19.500 14 23 12 31Z"/></svg>';
 const tone=n=>[[1,'#efb9b8'],[2,'#e08d92'],[3,'#c2455a'],[5,'#9a2f45'],[8,'#621a2b']].findLast(l=>n>=l[0])[1]; // 同 主页.js 的 LEVEL
-const marks=PLACES.map((p,i)=>{const b=el('button','mark'),t=el('span','',tr(p[0]));b.innerHTML=DROP;b.append(t);b.style.setProperty('--c',tone(storiesAt(p[0]).length||1));b.ariaLabel=b.title=tr(p[0]);b.tabIndex=-1;b.onclick=()=>free?visit(p):go(way.indexOf(i));$('markers').append(b);
+const marks=PLACES.map((p,i)=>{const b=el('button','mark'),t=el('span','',nameOf(p[0]));b.innerHTML=DROP;b.append(t);b.style.setProperty('--c',tone(storiesAt(p[0]).length||1));b.ariaLabel=b.title=nameOf(p[0]);b.tabIndex=-1;b.onclick=()=>free?visit(p):go(way.indexOf(i));$('markers').append(b);
   return{b,p,v:new Vector3(),on:false,text:false,side:1,seen:null,miss:0,off:-1e3}}),v=new Vector3();
 const UI=['mode','route','top','zoom','seasons','card','walk','mini','read'].map($);
 let was='',last,from=null; // from：自由探索时到达的位置，拖离这里就不再算在这一处
@@ -118,8 +122,8 @@ const MAP=[-5150,-2560,6950,8080],NUDGE={断桥:[60,40],保俶塔:[-70,-40],苏�
 const shown=()=>free?PLACES:way.map(i=>PLACES[i]);
 function chart(){const LIST=shown();drawn=LIST.map(p=>p[0]).join();const {lake,pts}=view.map,d=lake.polygons.flat().map(r=>'M'+r.map(p=>local(p).map(Math.round).join(',')).join('L')+'Z').join('')+view.map.region.map.water[0].map(r=>'M'+r.map(p=>p.join(',')).join('L')+'Z').join('');
   const spot=([n,p])=>{const [x,z]=pts[p],[a,b]=NUDGE[n]||[0,0];return[x+a,z+b]},road=LIST.flatMap(p=>p[0]==='苏堤'?[...bridges].reverse().map(b=>pts[b]):[spot(p)]).map(p=>p.join(',')).join(' ');
-  $('map').innerHTML=`<svg viewBox="${MAP.join(' ')}" aria-hidden="true"><path d="${d}" fill-rule="evenodd"/><polyline points="${road}"/><path id="me" d="M0 0L-9 -19A21 21 0 0 1 9 -19Z"/>${LIST.map((p,i)=>{const [x,z]=spot(p);return `<g transform="translate(${x} ${z})"><title>${tr(p[0])}</title><circle/><text>${i+1}</text></g>`}).join('')}</svg>`;
-  me=$('me');[...$('map').querySelectorAll('g')].forEach((g,i)=>{g.onclick=()=>free?visit(LIST[i]):go(i);g.onmouseenter=()=>$('spot').textContent=tr(LIST[i][0]);g.onmouseleave=()=>$('spot').textContent=''});mini()}
+  $('map').innerHTML=`<svg viewBox="${MAP.join(' ')}" aria-hidden="true"><path d="${d}" fill-rule="evenodd"/><polyline points="${road}"/><path id="me" d="M0 0L-9 -19A21 21 0 0 1 9 -19Z"/>${LIST.map((p,i)=>{const [x,z]=spot(p);return `<g transform="translate(${x} ${z})"><title>${nameOf(p[0])}</title><circle/><text>${i+1}</text></g>`}).join('')}</svg>`;
+  me=$('me');[...$('map').querySelectorAll('g')].forEach((g,i)=>{g.onclick=()=>free?visit(LIST[i]):go(i);g.onmouseenter=()=>$('spot').textContent=nameOf(LIST[i][0]);g.onmouseleave=()=>$('spot').textContent=''});mini()}
 function mini(){if(!$('map').firstChild)return;const l=shown();if(l.map(p=>p[0]).join()!==drawn)return chart();const g=$('map').querySelector('svg');[...g.querySelectorAll('g')].forEach((e,i)=>{e.classList.toggle('on',l[i][0]===here);e.classList.toggle('past',!free&&i<at)})}
 for(const d of document.querySelectorAll('dialog')){d.querySelector('.x').onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close()}}
 $('help').onclick=()=>$('about').showModal();$('expand').hidden=!document.fullscreenEnabled;

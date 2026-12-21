@@ -60,10 +60,18 @@ html[lang=en] #mode button{font-size:13px;padding:0 7px}html[lang=en] #top butto
 @media(max-width:1180px){#route{top:136px}}
 @media(max-width:856px){#route{top:60px}#line{height:40px;font-size:17px;padding:0 15px 0 16px}html[lang=en] #line{font-size:14px}}
 /* 线路介绍：只在第一站的地名下面 */
-#about{margin:8px 0 2px;font-size:14px;line-height:1.75;color:var(--ink);max-height:30vh;overflow:auto;scrollbar-width:thin}#about[hidden]{display:none}
-@media(max-width:856px){#about{grid-column:1/3;font-size:13px;line-height:1.65;margin:6px 0 0;max-height:20dvh}}
+#intro{margin:8px 0 2px;font-size:14px;line-height:1.75;color:var(--ink);max-height:30vh;overflow:auto;scrollbar-width:thin}#intro[hidden]{display:none}
+@media(max-width:856px){#intro{grid-column:1/3;font-size:13px;line-height:1.65;margin:6px 0 0;max-height:20dvh}}
 /* 线路的小标记，和 主页/主页.css 里的一样 */
 #lines .mk{align-self:center;position:relative;top:-5px;margin:0 auto 0 -34px;padding:3px 6px 3px 11px;border:1px solid currentColor;border-radius:3px;color:var(--deep);font:400 13px/1 var(--title);opacity:.68;transform:rotate(-10deg);animation:stamp .38s .12s ease-out both}
 @keyframes stamp{0%{opacity:0;transform:rotate(-18deg) scale(1.6)}65%{opacity:.68;transform:rotate(-10deg) scale(.95)}100%{opacity:.68;transform:rotate(-10deg)}}
 @media(prefers-reduced-motion:reduce){.mk{animation:none!important}}
 @media(max-width:856px){html[lang=en] #lines{max-width:calc(100vw - 2*var(--e));padding:6px 14px}html[lang=en] #lines button{gap:9px;font-size:15px}html[lang=en] #lines .mk{margin-left:-17px}}
+/* 手机操作：按钮高度够手指点；故事一排可以左右滑；按下时有反应 */
+button{touch-action:manipulation}
+@media(max-width:856px){:is(#mode,#top,#seasons,#walk) button{height:40px}#route{top:66px}#seasons{top:68px}#lines button{padding:13px 0}
+ #stories{touch-action:pan-x;overscroll-behavior-x:contain}#stories button{min-height:44px;touch-action:pan-x}#stories::-webkit-scrollbar{display:none}#places button{min-height:42px}#back{padding:10px 0 10px 12px;margin:-10px 0}
+ .x{width:42px;height:42px;border-radius:21px;top:14px;right:14px}
+ #prev,#tour,#line,#stories button,#lines button{border-radius:20px}:is(#mode [aria-pressed=false],#top button,#seasons button,#prev,#tour,#line):active{background:#e2eeeb}}
+/* 故事属于并在这一站的另一处景点时，篇名下写出地名 */
+#stories small{display:block;font-size:13px;line-height:1.4;color:var(--soft)}

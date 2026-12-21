@@ -212,7 +212,7 @@ function focusOn(all,done){const s=all[0],[sx,sy]=project(s.lon,s.lat),m=onMap.f
 const visit=all=>{const i=who?.route?who.list.findIndex(o=>all.includes(o.s)):-1;i<0?focusOn(all,()=>openSite(...all)):openStop(i,0,true)};
 
 // ---- 景区 ----
-const btn=new Map();zones.forEach(z=>{const b=document.createElement('button');b.textContent=tr(z.name);b.onclick=()=>pick(sel===z?null:z);b.onmouseenter=()=>{hot=z;paint()};b.onmouseleave=()=>{hot=null;paint()};$('#zones').append(b);btn.set(z,b)});
+const btn=new Map();zones.forEach(z=>{const b=document.createElement('button');b.textContent=tr(z.name);b.onclick=()=>pick(sel===z?null:z);b.onpointerenter=e=>{if(e.pointerType==='mouse'){hot=z;paint()}};b.onpointerleave=e=>{if(e.pointerType==='mouse'){hot=null;paint()}};$('#zones').append(b);btn.set(z,b)});
 function pick(z){number(who=null);browse(z?1:by);sel=z;if(!z)lead=null;document.body.classList.toggle('picked',!!z);document.body.classList.remove('onroute');btn.forEach((b,k)=>b.setAttribute('aria-pressed',k===z));const i=$('#info');i.hidden=!z;i.replaceChildren();
   if(z){const s=z.name.replace('景区',''),n=(window.MAPS||[]).filter(m=>m.zones.includes(s)||m.zones.includes('全域')).length,a=document.createElement('a');
     a.href='地图瀑布流/index.html#'+encodeURIComponent(s);a.textContent=L(`查看${z.name}的 ${n} 种历代地图`,`See ${pl(n,'old map')} of this area`);const ss=SITES.filter(s=>s.zone===z.name).sort((a,b)=>b.n-a.n),ul=el('ul');ss.forEach(s=>{const li=el('li'),b=el('button','',tr(s.name));b.style.setProperty('--c',tone(s.n));b.append(el('small','',s.n+(s.lon!=null?'':L(' · 位置待考',' · not located'))));b.onclick=()=>s.lon==null?openSite(s):visit([s]);li.append(b);ul.append(li)});
