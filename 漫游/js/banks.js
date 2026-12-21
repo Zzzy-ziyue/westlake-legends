@@ -1,5 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {local,clamp,D} from './land.js';
+import {U} from './light.js';
+import {bridgePath} from './gardens.js';
 import {stoneLOD} from './architecture.js';
 const {sin,cos,PI,hypot}=Math;
 const length=(a,b)=>hypot(b[0]-a[0],b[1]-a[1]);
@@ -35,6 +37,8 @@ function strips(geo,sites){
   const crossings=geo.ways.filter(s=>s.name.endsWith('桥'));
   for(const poly of geo.lake.polygons)for(const ring of poly){
     const joints=joins(ring);
+    // Dressed coping all the way round the small ornamental pool.
+    const pool=joints.length>0&&joints.every(([x,z])=>x> -760&&x< -725&&z>1147&&z<1180);
     for(let j=0;j<joints.length;j++){
       const a=joints[j],b=joints[(j+1)%joints.length],size=length(a,b),[nx,nz]=normal(a,b);
       const candidates=views.filter(g=>distance([g.x,g.z],a,b)<g.reach);
@@ -43,13 +47,14 @@ function strips(geo,sites){
       for(let i=0;i<N;i++){
         const [x,z]=mix(a,b,(i+.5)/N);
         const g=candidates.find(g=>{
+          if(pool)return g.name==='花港观鱼';
           const dx=g.cx-x,dz=g.cz-z,depth=dx*g.u+dz*g.v;
           return hypot(x-g.x,z-g.z)<g.reach && depth>9 && Math.abs(dx*g.v-dz*g.u)<.77*depth+7 && nx*dx+nz*dz>-.06*depth;
         });
         if(!g||geo.ground(x,z)>1.71)continue;
         if(crossings.some(s=>distance([x,z],s.coords[0],s.coords.at(-1))<(s.name==='断桥'?10.1:6.9)))continue;
         const ends=[mix(a,b,i/N),mix(a,b,(i+1)/N)];
-        const path=geo.field(x-2.5*nx,z-2.5*nz,0)<128&&geo.ground(x-2*nx,z-2*nz)<1.67;
+        const path=pool||geo.field(x-2.5*nx,z-2.5*nz,0)<128&&geo.ground(x-2*nx,z-2*nz)<1.67;
         g.parts.push({ends,path,x,z,nx,nz,L:size/N,seed:x*.7+z*.6});
       }
     }
@@ -117,7 +122,8 @@ function masonry(b,g,part,level){
 
 // Nearby summer leaves have cupped edges, a sunken petiole and radiating veins.
 function leafGeometry(near){
-  const n=near?32:14,rings=near?3:2,pos=[],colors=[],index=[];
+  if(matchMedia('(max-width:700px), (pointer:coarse)').matches)near=false;
+  const n=near?24:14,rings=near?3:2,pos=[],colors=[],index=[];
   for(let j=0;j<=rings;j++){
     for(let i=0;i<n;i++){
       const a=i*PI*2/n,t=j/rings,r=t*(1+.044*sin(5*a)+.036*sin(a*7+1.7));
@@ -133,8 +139,8 @@ function leafGeometry(near){
       }
     }
   }
-  if(near)for(let k=0;k<12;k++){
-    const a=k*PI/6,m=pos.length/3;
+  if(near)for(let k=0;k<8;k++){
+    const a=k*PI/4,m=pos.length/3;
     for(let j=0;j<=3;j++){
       const t=j/3*.89;
       const rise=.035+t*.148+(.066*sin(3*a+.52)+.036*cos(6*a)+.028*sin(9*a))*t*t;
@@ -183,10 +189,45 @@ function lotusFlower(){
 export function banks(scene,geo,sites,pads,material,cone){
   const groups=strips(geo,sites),summer=[],replace=new Set(),shared=[];
   const mat=material.clone();mat.vertexColors=true;
-  const transform=new T.Object3D();
+  const transform=new T.Object3D(),seasonal=[];
+  function earlyAndLate(node,g){
+    // Delicate emerging leaves in spring, seed heads and remnant stalks
+    // after summer. Use the same roots as the summer lotus beds.
+    if(g.name!=='曲院风荷')return;
+    const roots=g.pads.filter(([x,,z],i)=>i%3===0&&hypot(x-cx,z-cz)<62);
+    if(!roots.length)return;
+    const shoots=new T.InstancedMesh(shared[1]??=leafGeometry(false),mat,roots.length);
+    const stalks=new T.InstancedMesh(shared[4]??=new T.CylinderGeometry(.024,.045,1,4,1,true),material,roots.length);
+    const pods=new T.InstancedMesh(shared[5]??=new T.CylinderGeometry(.227,.071,.25,7),material,roots.length);
+    let count=0;
+    roots.forEach(([x,,z,r,a,t],i)=>{
+      const stem=1+noise(a)*1.2,lean=(noise(a*77)-.5)*.94,h=stem*cos(lean);
+      transform.position.set(x-g.x,.075,z-g.z);
+      transform.rotation.set(.08,a,.27*t);transform.scale.setScalar(r*.41);transform.updateMatrix();
+      shoots.setMatrixAt(i,transform.matrix);shoots.setColorAt(i,new T.Color(0x76ac52).lerp(new T.Color(0xabcd61),t));
+      transform.position.y=h*.5-.07;transform.rotation.set(0,a,lean,'YXZ');
+      transform.scale.set(1,stem,1);transform.updateMatrix();
+      stalks.setMatrixAt(i,transform.matrix);stalks.setColorAt(i,new T.Color(0x80673c));
+      if(i%3===1){
+        transform.translateY(stem*.5);transform.rotation.z=lean*1.2-.4;
+        transform.scale.setScalar(1);transform.updateMatrix();
+        pods.setMatrixAt(count,transform.matrix);pods.setColorAt(count++,new T.Color(0x9c7636));
+      }
+    });
+    pods.count=count;node.add(shoots,stalks,pods);
+    const update=()=>{
+      shoots.visible=U.spring.value>.1;
+      shoots.scale.y=Math.max(.02,U.spring.value);
+      stalks.visible=U.autumn.value+U.winter.value>.1;
+      pods.visible=U.autumn.value>.1;
+      stalks.scale.y=pods.scale.y=Math.max(.02,U.autumn.value+.65*U.winter.value);
+    };
+    seasonal.push(update);update();
+  }
   function leaves(node,g,level){
     const items=level?g.pads:g.pads.slice(0,g.original);
     if(!items.length)return;
+    if(level)earlyAndLate(node,g);
     const geom=level?(shared[level]??=leafGeometry(level===2)):cone;
     const layer=new T.Group();
     const mesh=new T.InstancedMesh(geom,level?mat:material,items.length);mesh.name=g.name+' · 荷叶';
@@ -216,6 +257,10 @@ export function banks(scene,geo,sites,pads,material,cone){
     summer.push(layer);node.add(layer);
     layer.visible=current>.1;layer.scale.y=Math.max(.05,current);
   }
+  const [cx,cz]=geo.pts.曲院风荷;
+  const skipBloom=(x,z)=>(x> -760&&x< -724&&z>1149&&z<1180)||
+    (x>cx+8&&x<cx+41&&z>cz-46&&z<cz+6&&bridgePath.some((p,i)=>i&&distance([x-cx,z-cz],p,bridgePath[i-1])<3.15));
+  pads.forEach(([x,,z],i)=>{if(skipBloom(x,z))replace.add(i)});
   let current=0;
   for(const g of groups){
     // Keep the established garden beds and only add pockets on visible water.
@@ -237,7 +282,7 @@ export function banks(scene,geo,sites,pads,material,cone){
           const x=p.x+p.nx*depth+(noise(t+11)-.5)*12;
           const z=p.z+p.nz*depth+(noise(t+21)-.5)*11;
           const r=.51+noise(t+12)*.91;
-          if(geo.field(x,z,0)<200||geo.field(x,z)>126||occupied.some(([u,v,s])=>(u-x)**2+(v-z)**2<.62*(s+r)**2))continue;
+          if(skipBloom(x,z)||geo.field(x,z,0)<200||geo.field(x,z)>126||occupied.some(([u,v,s])=>(u-x)**2+(v-z)**2<.62*(s+r)**2))continue;
           if(geo.ways.some(w=>w.name.endsWith('桥')&&distance([x,z],w.coords[0],w.coords.at(-1))<12))continue;
           occupied.push([x,z,r]);
           g.pads.push([x,.046+r*(.09+.25*noise(t+47)),z,r,t,noise(t+65),noise(t+97)<.15]);
@@ -252,7 +297,8 @@ export function banks(scene,geo,sites,pads,material,cone){
   geo.fitBanks(groups);
   function bloom(value){
     current=value;
+    seasonal.forEach(update=>update());
     for(const layer of summer){layer.visible=value>.1;layer.scale.y=Math.max(.05,value)}
   }
-  return {bloom,replace};
+  return {bloom,replace,skipBloom};
 }

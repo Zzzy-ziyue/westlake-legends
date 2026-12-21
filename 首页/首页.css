@@ -18,7 +18,7 @@ main{max-width:1280px;margin:0 auto;padding:0 48px}
 .about{display:grid;grid-template-columns:5fr 7fr;gap:72px;padding:64px 0 96px;border-top:1px solid var(--line)}.about p{font-size:17px;line-height:1.95;max-width:34em}.about .main{display:inline-block;margin-top:24px;padding:12px 26px;border-radius:26px;background:var(--ink);color:var(--paper);text-decoration:none;font-size:16px}.about .main:hover{background:var(--deep)}
 @media(max-width:1000px){.where,.about{gap:40px}.more{gap:32px}h2{font-size:34px}}
 @media(max-width:760px){h2{font-size:30px}main{padding:0 20px}
- .hero{height:auto;min-height:0;max-height:none;background:var(--bg)}.hero picture{flex:none}.hero picture img{position:static;height:auto;aspect-ratio:4/3}.hero picture::after{inset:70% 0 0;background:linear-gradient(#f1f6f500,var(--bg))}
+ .hero{height:auto;min-height:0;max-height:none;background:none}.hero picture{flex:none}.hero picture img{position:static;height:auto;aspect-ratio:4/3}.hero picture{-webkit-mask:linear-gradient(#000 70%,#0000);mask:linear-gradient(#000 70%,#0000)}.hero picture::after{display:none}
  .open{position:relative;right:0;bottom:0;width:auto;padding:6px 20px 12px}.open h1{font-size:21vw;margin-bottom:16px}.open p{font-size:17px}.go a{padding:13px 24px;font-size:16px}
  .where{grid-template-columns:minmax(0,1fr);padding:64px 0}.where>svg{order:-1}.draw ul{grid-template-columns:1fr 1fr;gap:20px 14px;margin-top:22px}.draw span{font-size:16px;margin-top:8px}
  .more{grid-template-columns:1fr;gap:48px;padding:72px 0 64px}.more h2{font-size:27px;margin-top:16px}.about{grid-template-columns:1fr;gap:18px;padding:52px 0 64px}}
@@ -27,3 +27,7 @@ main{max-width:1280px;margin:0 auto;padding:0 48px}
 html[lang=en] .open h1{font-size:clamp(36px,4.5vw,64px);letter-spacing:0}html[lang=en] .open p{line-height:1.6}html[lang=en] .where>div>p{max-width:32em;line-height:1.75}html[lang=en] .atlas text{font-size:300px}html[lang=en] .about p,html[lang=en] .more p{max-width:36em;line-height:1.7}
 @media(max-width:760px){html[lang=en] .open h1{font-size:9.4vw}html[lang=en] .go{gap:10px}html[lang=en] .go a{padding:13px 17px;font-size:15px}}
 @media(max-width:1000px){.tour a{gap:36px}}@media(max-width:760px){.tour{padding:0 0 64px}.tour a{grid-template-columns:minmax(0,1fr);gap:20px}.tour p{margin-top:10px;font-size:16px}}html[lang=en] .tour p{line-height:1.75}
+.draw .all{display:block;width:max-content;margin:40px auto 0;padding:13px 30px;border:1.5px solid var(--ink);border-radius:27px;font-size:17px;text-decoration:none}.draw .all:hover{background:var(--red);border-color:var(--red);color:#fbfdfc}
+/* 卡片淡入：.rise 等待，.seen 显示（脚本在 index.html 末尾） */
+.rise{opacity:0;transition:opacity .6s ease-out}.rise.seen{opacity:1}
+@media print{.rise{opacity:1!important}}

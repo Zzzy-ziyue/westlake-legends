@@ -55,7 +55,7 @@ function storey(b,l,n,base,top,r,bays,open=true,x=0,z=0){
   const tall=top-base>3,forTower=n===8;
   const core=r-(tall?1.26:.86),scarlet=forTower?0x8f422d:vermilion;
   const post=forTower?.32:.47,accent=forTower?0xae7446:gold;
-  const wall=open?0x382e2a:0x6b4737;
+  const wall=open?0x60463a:0x794c39;
   b.lathe(n,[[base-.19,r+.51,beam],[base+.01,r+.51,accent],[base+.15,r+.34,stone,true],
     [base+.15,core,wall],[top-.55,core,beam],[top-.5,r+.27,beam],[top,r+.27]],x,z);
   if(!l)return;
@@ -78,15 +78,25 @@ function storey(b,l,n,base,top,r,bays,open=true,x=0,z=0){
     for(let j=0;j<bays;j++){
       const t=j/bays,mid=(j+.5)/bays;
       b.bar(p(t,base+.08),p(t,top-.58),post,post,scarlet,false);
+      // Set the screens behind the gallery. Keep the transom visible at mid-range.
+      const frame=(s,f,rise=.106)=>side(t+s/bays,core+rise,base+.21+(top-base-1.02)*f);
+      const panel=(u,v,h,H,rise,c)=>b.quad(frame(u,h,rise),frame(v,h,rise),frame(v,H,rise),frame(u,H,rise),c);
+      const cool=(i+j)%3===1,wood=forTower?0xac6944:0xb85837;
+      panel(.07,.93,.07,.98,.064,open?(cool?0x72847c:0x8b8270):0x815442);
+      panel(.07,.93,.07,.32,.076,open?0x814332:0x65422f);
+      for(const f of [.31,.76,.96])panel(.06,.94,f-.018,f+.018,.102,wood);
+      for(const s of [.08,.5,.92])panel(s-.018,s+.018,.05,.99,.112,wood);
       if(l<2)continue;
       b.bar(p(t,top-.85),p(t,top-.31,.79),.28,.32,red,false);
       b.bar(p(t-.24/bays,top-.55,.43),p(t+.24/bays,top-.55,.43),.19,.19,accent,false);
-      const win=(s,f)=>side(t+s/bays,core+.064,base+.21+(top-base-1.02)*f);
-      b.quad(win(.09,.1),win(.91,.1),win(.91,.95),win(.09,.95),open?0x293130:0x543527);
-      const frame=(s,f)=>side(t+s/bays,core+.092,base+.21+(top-base-1.02)*f);
-      for(const s of [.1,.5,.9])b.quad(frame(s-.014,.09),frame(s+.014,.09),
-        frame(s+.014,.98),frame(s-.014,.98),open?0x975033:beam);
-      b.quad(frame(.09,.7),frame(.91,.7),frame(.91,.74),frame(.09,.74),0x895236);
+      if(open){
+        for(const s of [.185,.29,.395,.605,.71,.815])panel(s-.008,s+.008,.32,.96,.092,0xb77748);
+        for(const f of [.44,.62,.855])panel(.08,.92,f-.009,f+.009,.095,0xa36f48);
+        for(const u of [.12,.54]){
+          panel(u,u+.34,.115,.26,.088,0x965038);
+          panel(u,u+.34,.264,.278,.092,accent);
+        }
+      }
       if(!forTower&&tall){
         b.bar(p(mid,top-.8),p(mid,top-.33,.95),.28,.31,red,false);
         b.bar(p(t,base+.12),p(t,base+.56),post*1.34,post*1.34,stone);

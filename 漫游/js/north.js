@@ -170,7 +170,29 @@ function ruby(b,lod,geo,cx,cy,cz){
   }
 }
 
+// Continue the Xiling deck using the same local axis as the bridge.
+function xiling(b,lod){
+  const n=lod===2?10:5,m=lod?6:2;
+  const x=i=>-22.46-i*10.72/n;
+  const p=(u,v,h=0)=>[u,1.65-(u+22.46)*.013+h,v];
+  for(let i=0;i<n;i++){
+    const a=x(i),d=x(i+1);
+    b.quad(p(a,-6.36),p(a,6.36),p(d,6.36),p(d,-6.36),0x858277);
+    for(let j=0;j<m;j++){
+      const s=12.72*j/m-6.36,t=12.72*(j+1)/m-6.36;
+      b.quad(p(a,s,.02),p(a,t-.023,.02),p(d+.021,t-.023,.02),p(d+.021,s,.02),
+        [0xb7b4a6,0xc5c1b5,0xbebbae,0xb5b4aa][(i+j*3)%4],true);
+    }
+    for(const s of [-6.36,6.36])b.quad(p(a,s,-1),p(d,s,-1),p(d,s),p(a,s),granite);
+  }
+  b.quad(p(x(n),-6.36,-1),p(x(n),6.36,-1),p(x(n),6.36),p(x(n),-6.36),granite);
+}
+
 export function north(scene,geo,anchors){
+  const approach=stoneLOD('西泠桥 · 墓前石板',xiling,[110,335],[74,210]);
+  const [bx,bz]=geo.pts.西泠桥;
+  approach.position.set(bx,0,bz);approach.rotation.y=-Math.atan2(34.821126,32.2136);
+  scene.add(approach);
   const [cx,cz]=geo.pts.保俶塔,cy=geo.ground(cx,cz);
   const rocks=stoneLOD('宝石山 · 赭岩',(b,lod)=>ruby(b,lod,geo,cx,cy,cz),[350,880],[198,690]);
   rocks.position.set(cx,cy,cz);scene.add(rocks);

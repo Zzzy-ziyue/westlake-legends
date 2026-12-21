@@ -6,9 +6,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>3D 漫游 · 西湖传说</title>
 <meta name="description" content="在三维数字西湖中，沿断桥至三潭印月一线重读民间传说。">
-<script src="../语言/语言.js?v=54e3d0da" data-ui="../语言/界面.js?v=c5d1de30" data-names="../语言/名称.js?v=0b118457" data-more="en.js?v=2ed2263a"></script>
-<link rel="stylesheet" href="../主页/导航.css?v=e4f40902">
-<link rel="stylesheet" href="style.css?v=318a52fc">
+<script src="../语言/语言.js?v=e22a52ec" data-ui="../语言/界面.js?v=620c7610" data-names="../语言/名称.js?v=0b118457" data-more="en.js?v=b94f0851"></script>
+<link rel="stylesheet" href="../主页/导航.css?v=a8749da3">
+<link rel="stylesheet" href="style.css?v=d208cf4e">
 </head>
 <body>
 <header class="sitebar"><a href="../index.html" aria-label="西湖传说，回首页">西湖传说</a><nav aria-label="网站栏目"><a href="../地图.html">故事地图</a><a href="../漫游/index.html" aria-current="page">3D 漫游</a><a href="../故事.html">传说名录</a><a href="../地图瀑布流/index.html">历代地图</a><a href="../传说新生/index.html">传说新生</a><a href="../说明.html">项目说明</a></nav><button class="lang" type="button" lang="en">English</button></header>
@@ -17,11 +17,13 @@
 <div id="still"></div>
 <div id="markers"></div>
 <div id="mode" role="group" aria-label="游览方式"><button id="toTour" aria-pressed="true">沿线漫游</button><button id="toFree" aria-pressed="false">自由探索</button></div>
+<div id="route"><button id="line" aria-haspopup="true" aria-expanded="false" aria-controls="lines"></button><ul id="lines" aria-label="推荐线路" hidden></ul></div>
 <div id="seasons" role="group" aria-label="四季"></div>
 <div id="top"><button id="expand">全屏</button><button id="help">资料</button></div>
 <div id="zoom"><button id="in" aria-label="放大">＋</button><button id="out" aria-label="缩小">−</button></div>
-<section id="card" aria-live="polite"><button id="back" hidden>← 全部景点</button><small id="ordinal"></small><h1 id="place"></h1><ul id="stories"></ul><div id="places" hidden></div></section>
+<section id="card" aria-live="polite"><button id="back" hidden>← 全部景点</button><small id="ordinal"></small><h1 id="place"></h1><p id="about" hidden></p><ul id="stories"></ul><div id="places" hidden></div></section>
 <div id="walk" role="group" aria-label="漫游"><button id="prev" aria-label="上一站"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div id="dots"></div><button id="tour" aria-pressed="false">自动漫游</button><button id="next"><span></span><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<p id="tip" hidden></p>
 <figure id="mini"><div id="map"></div><figcaption id="spot"></figcaption></figure>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
 <aside id="read" hidden aria-labelledby="rh"><button class="x" aria-label="关闭"><span aria-hidden="true">×</span></button><div id="rb" tabindex="-1"></div></aside>
@@ -33,8 +35,9 @@
 <div data-lang="en"><p>To bring out the terrain, hills are drawn about twice their real height, and buildings and plants are simplified for artistic effect. This is for exploring only and must not be used for navigation. The code for the 3D scene was written with the help of GPT.</p>
 <ul><li>Shoreline, roads and buildings: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>; outer areas through <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> and <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a></li><li>Derived data: <a href="data/lake.json" download>lake</a>, <a href="data/city.json" download>city</a>, <a href="data/region.json" download>outer areas</a></li><li>Terrain: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a>. SRTM data courtesy of the U.S. Geological Survey</li><li>3D library: <a href="vendor/THREE-LICENSE.txt" target="_blank">Three.js</a></li></ul></div></dialog>
 <script src="../主页/故事点.js?v=03a58443"></script>
+<script src="../主页/线路.js?v=751be841"></script>
 <script id="texts" type="application/json" data-texts="../主页/正文.js?v=5f37a40a" data-texts-en="../语言/故事.js?v=5c4e4700"></script>
-<script type="importmap">{"imports":{"./js/architecture.js":"./js/architecture.js?v=b96097c5","./js/banks.js":"./js/banks.js?v=c29435b7","./js/fields.js":"./js/fields.js?v=8a0eb45a","./js/garden.js":"./js/garden.js?v=610c4e51","./js/huxin.js":"./js/huxin.js?v=986a8fec","./js/island.js":"./js/island.js?v=d5eb58ff","./js/land.js":"./js/land.js?v=cf7920b2","./js/leifeng.js":"./js/leifeng.js?v=0e1762c2","./js/light.js":"./js/light.js?v=3cad4449","./js/north.js":"./js/north.js?v=7f162b38","./js/pinghu.js":"./js/pinghu.js?v=fa9733a2","./js/region.js":"./js/region.js?v=2c8c9760","./js/route.js":"./js/route.js?v=ec4426cf","./js/sanctuaries.js":"./js/sanctuaries.js?v=d98f2a68","./js/sight.js":"./js/sight.js?v=2c020c9f","./js/southern.js":"./js/southern.js?v=b001b34c","./js/stages.js":"./js/stages.js?v=c6962910","./js/temples.js":"./js/temples.js?v=d0d779a0","./js/trees.js":"./js/trees.js?v=7e38b948","./js/view.js":"./js/view.js?v=205bc9d0"}}</script>
-<script type="module" src="js/app.js?v=fc164a95"></script>
+<script type="importmap">{"imports":{"./js/architecture.js":"./js/architecture.js?v=60e4c0ef","./js/banks.js":"./js/banks.js?v=749963af","./js/fields.js":"./js/fields.js?v=e5947269","./js/garden.js":"./js/garden.js?v=92482b90","./js/gardens.js":"./js/gardens.js?v=e951b072","./js/huxin.js":"./js/huxin.js?v=986a8fec","./js/island.js":"./js/island.js?v=d5eb58ff","./js/land.js":"./js/land.js?v=2b2c1cd0","./js/leifeng.js":"./js/leifeng.js?v=ad1995c0","./js/light.js":"./js/light.js?v=68c32d67","./js/north.js":"./js/north.js?v=2de0d7bd","./js/pinghu.js":"./js/pinghu.js?v=fa9733a2","./js/region.js":"./js/region.js?v=cf298af7","./js/route.js":"./js/route.js?v=2d07bee7","./js/sanctuaries.js":"./js/sanctuaries.js?v=0e9e418f","./js/sight.js":"./js/sight.js?v=2c020c9f","./js/southern.js":"./js/southern.js?v=38b6aafc","./js/stages.js":"./js/stages.js?v=6ba79d6f","./js/temples.js":"./js/temples.js?v=7a5c4d88","./js/trees.js":"./js/trees.js?v=34dcea4c","./js/view.js":"./js/view.js?v=aecbbe34"}}</script>
+<script type="module" src="js/app.js?v=1d65a003"></script>
 </body>
 </html>

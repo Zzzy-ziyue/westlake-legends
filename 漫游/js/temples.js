@@ -31,25 +31,45 @@ function podium(b,l,w,d,drop,slope,run){
     }
   }
   if(!run)return;
-  const n=l?Math.ceil(slope/.26):4;
-  for(let i=0;i<n;i++){
-    const z=d/2+(i+.5)*run/n,h=-i*slope/n;
-    const fill=h+slope+1.1;
-    block(b,0,h-fill*.5-.032,z,2*a,fill,run/n+.022,base);
-    pad(b,0,h-.01,z,2*a,run/n,chalk);
-  }
-  if(l)for(const s of [-1,1]){
-    const x=s*a;
-    b.bar([x,.22,d/2],[x,.22-slope,d/2+run],.72,.84,base);
-    b.bar([x,.68,d/2],[x,.68-slope,d/2+run],.82,.14,chalk);
-    const pairs=Math.ceil(run/3.5);
-    for(let i=0;i<=pairs;i++){
-      const q=i/pairs,H=.56-q*slope,Z=d/2+run*q;
-      block(b,x,H,Z,.71,1.78,.71,chalk);
-      block(b,x,H+.79,Z,.87,.16,.87,base);
-      b.lathe(6,[[H+.88,.32,base],[H+1,.26,chalk],[H+1.17,.12]],x,Z);
+  const flights=slope>=18?4:slope>=9?2:1;
+  const rest=flights>1?3.6:0,len=(run-rest*(flights-1))/flights;
+  const climb=slope/flights,steps=l?Math.ceil(climb/.235):5;
+  // Each landing interrupts the side masonry as well as the handrail.
+  function piece(start,end,high,low,n){
+    for(let i=0;i<n;i++){
+      const z=start+(i+.5)*(end-start)/n,h=high-(high-low)*i/n;
+      const fill=h+slope+2.1;
+      block(b,0,h-fill*.5-.032,z,2*a,fill,(end-start)/n+.006,base);
+      pad(b,0,h-.004,z,2*a,(end-start)/n,high===low?base:chalk);
+      if(l&&flights>1)for(const side of [-1,1]){
+        const x=side*(a+.014),p=(d,t)=>[x,h-t,d];
+        const u=start+i*(end-start)/n,v=start+(i+1)*(end-start)/n;
+        const seam=h-Math.floor(h);
+        for(let j=seam+.12;j<fill;j++)b.quad(p(u,j),p(v,j),p(v,j+.048),p(u,j+.048),0x807c74);
+        if(i%3===0)for(let j=0;j<fill-1;j+=2){
+          const k=j+(i%2)+seam+.12;
+          b.quad(p(u,k),p(u+.036,k),p(u+.036,k+1),p(u,k+1),0x968d7c);
+        }
+      }
     }
-    b.bar([x,1.08,d/2],[x,1.08-slope,d/2+run],.37,.27,chalk);
+    if(l)for(const side of [-1,1]){
+      const x=side*a;
+      for(const [h,w,d,c] of [[.22,.72,.84,base],[.68,.82,.14,chalk],[1.08,.37,.27,chalk]])
+        b.bar([x,h+high,start],[x,h+low,end],w,d,c);
+      const pairs=Math.ceil((end-start)/4);
+      for(let i=0;i<=pairs;i++){
+        if(i===0&&start>d/2+.001)continue;
+        const q=i/pairs,H=.56+high+q*(low-high),Z=start+(end-start)*q;
+        block(b,x,H,Z,.71,1.78,.71,chalk);
+        block(b,x,H+.79,Z,.87,.16,.87,base);
+        b.lathe(6,[[H+.88,.32,base],[H+1,.26,chalk],[H+1.17,.12]],x,Z);
+      }
+    }
+  }
+  for(let f=0;f<flights;f++){
+    const z=d/2+f*(len+rest),y=-f*climb;
+    piece(z,z+len,y,y-climb,steps);
+    if(f<flights-1)piece(z+len,z+len+rest,y-climb,y-climb,1);
   }
 }
 
@@ -224,41 +244,169 @@ function spring(b,l){
   b.lathe(12,[[.4,.265,0x724027],[1.08,.272,0x8c4b2b],[1.38,.268,0xba854d],[1.4,.245,0x865129],[1.41,.188,0xe1ac72]],.17,.16);
 }
 
+// Low-poly stone and iron sculpture. Horizontal rings let shoulders, feet,
+// wrists and the receding folds of the robe keep distinct silhouettes.
+function sculpture(b,l){
+  return (x,y,z,w,h,d,col,snow=0)=>{
+    const n=l===2?8:5;
+    const ring=(a,r,t)=>[x+w*r*Math.sin(a*2*Math.PI/n),y+h*t,z+d*r*Math.cos(a*2*Math.PI/n)];
+    for(let i=0;i<n;i++){
+      const a=ring(i,.79,-.62),c=ring(i+1,.79,-.62),e=ring(i,.96,.31),f=ring(i+1,.96,.31);
+      b.tri(a,c,[x,y-h,z],col);b.quad(a,c,f,e,col);
+      b.tri(e,f,[x,y+h,z],col,snow);
+    }
+  };
+}
+
+function kneeling(b,l,x,z,index){
+  const iron=0x424747,light=0x535856,fold=0x313c3d,tie=0x8c8270;
+  const shape=sculpture(b,l);
+  const part=(a,y,c,w,h,d,k)=>shape(x+a,y,z+c,w,h,d,k);
+  const limb=(a,c,w,k)=>b.bar([x+a[0],a[1],z+a[2]],[x+c[0],c[1],z+c[2]],w,w,k);
+  block(b,x,.18,z,1.51,.34,1.89,ash);
+  pad(b,x,.36,z,1.53,1.91,base);
+  // Hips are raised above the heels, the thighs angle down to the knees.
+  for(const t of [-1,1]){
+    part(.19*t,.53,.16,.145,.17,.56,fold);
+    part(.19*t,.45,.72,.13,.13,.18,iron);
+    part(.19*t,.545,-.33,.18,.23,.22,light);
+    limb([.175*t,.52,-.33],[.16*t,.88,.12],.296,iron);
+  }
+  part(0,.86,.12,.385,.28,.33,iron);
+  part(0,1.19,-.015,.354,.47,.235,iron);
+  part(0,1.395,-.12,.435,.27,.25,iron);
+  part(0,1.59,-.228,.14,.24,.15,fold);
+  part(0,1.785,-.289,.206,.275,.215,light);
+  part(0,1.954,-.26,.219,.154,.217,fold);
+  if(index===1)part(0,2.075,-.2,.102,.092,.11,fold);
+  for(const t of [-1,1]){
+    part(t*.345,1.393,-.086,.162,.19,.188,light);
+    limb([t*.36,1.39,-.071],[t*.37,1.073,.305],.201,iron);
+    part(t*.37,1.073,.305,.13,.13,.139,iron);
+    limb([t*.37,1.073,.305],[t*.093,.976,.468],.155,light);
+    part(t*.066,.927,.484,.094,.113,.101,light);
+    limb([t*.14,.94,.554],[t*.143,1.031,.54],.044,tie);
+  }
+  for(const h of [.957,1.002])limb([-.166,h,.55],[.166,h,.55],.034,tie);
+}
+
+function honorGuard(b,l,x,z,s,i){
+  const form=sculpture(b,l),dark=0x938b79;
+  const part=(a,y,c,w,h,d,k=base)=>form(x-s*a,y,z+c,w,h,d,k,.52);
+  const p=(a,y,c=0)=>[x-s*a,y,z+c];
+  block(b,x,.22,z,i<3?1.26:2.44,.42,1.39,grey);
+  pad(b,x,.445,z,i<3?1.28:2.46,1.4,base);
+  if(i<3){
+    const general=i===1;
+    b.lathe(l===2?12:6,[[.44,.47,ash],[.64,.48,base],[1.47,.31,dark],[1.6,.36,base],[2.12,.41,ash],[2.21,.19]],x,z);
+    part(.03,2.39,0,.227,.31,.213);
+    if(general){
+      b.lathe(9,[[2.48,.265,grey],[2.58,.279,dark],[2.75,.19,ash],[2.85,.052,base]],x,z);
+      for(let j=0;j<3;j++)b.lathe(9,[[1.69+j*.119,.396,dark],[1.765+j*.119,.376]],x,z,false);
+      b.bar(p(.5,.45),p(.5,1.85),.121,.145,dark);
+    }else{
+      b.lathe(8,[[2.54,.233,ash],[2.7,.247,grey],[2.91,.184,base]],x,z);
+      b.bar(p(.46,1.61),p(.537,2.27),.22,.1,chalk);
+    }
+    for(const t of [-1,1]){
+      part(.01,2.051,t*.364,.235,.24,.213,general?dark:base);
+      b.bar(p(.074,2,t*.368),p(.25,1.61,t*.364),.26,.3,base);
+      b.bar(p(.25,1.61,t*.364),p(.47,1.78,t*.08),.25,.232,ash);
+      part(.46,1.77,t*.092,.121,.12,.127);
+    }
+    return;
+  }
+  const horse=i===3,tiger=i===4,h=horse?1.57:tiger?1.02:.94;
+  part(-.14,h,0,.88,.46,.415);
+  for(const t of [-1,1]){
+    for(const a of [-.67,.39]){
+      b.bar(p(a,.51,t*.2),p(a+.03,h,t*.2),horse?.17:.24,horse?.17:.26,ash);
+      part(a,.548,t*.2,.15,.12,.137,dark);
+    }
+    part(-.68,h-.11,t*.116,.294,.396,.316);
+  }
+  if(horse){
+    b.bar(p(.38,h),p(.61,2.43),.395,.43,base);
+    part(.58,2.4,0,.29,.36,.205);
+    b.bar(p(.62,2.46),p(1.04,2.09),.327,.315,ash);
+    b.bar(p(.09,h),p(.381,2.51),.21,.17,dark);
+    b.bar(p(-.9,h),p(-1.09,.71),.185,.174,dark);
+    part(-.182,h+.361,0,.44,.17,.467,dark);
+    for(const t of [-1,1])part(.52,2.69,t*.14,.07,.22,.072);
+  }else{
+    part(.449,h+.085,0,.387,.421,.342);
+    part(.699,h+.37,0,.339,.395,.341);
+    part(.95,h+.25,0,.243,.18,.231,ash);
+    for(const t of [-1,1]){
+      if(tiger)part(.57,h+.62,t*.224,.145,.152,.09,dark);
+      else{
+        for(let j=0;j<7;j++){
+          const horn=j=>p(.644+.225*Math.cos(j*.78),h+.517+.207*Math.sin(j*.78),t*.3);
+          b.bar(horn(j),horn(j+1),.105,.112,dark);
+        }
+      }
+    }
+    if(tiger)b.bar(p(-.89,h),p(-.97,.56,.33),.12,.14,dark);
+  }
+}
+
 function graves(b,l){
   podium(b,l,34,44,10,3.8,6);
   pad(b,0,.03,1,7.4,42,base);
+  if(l)for(let i=-4;i<22;i+=2)pad(b,0,.05,i,6.8,1.91,0xcac3ac);
+  const form=sculpture(b,l);
+  let seed=441;
+  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const tuft=([x,y,z])=>{
+    const h=.13+rnd()*.28;
+    for(let k=0;k<6;k++){
+      const a=6.28*rnd(),u=x+.064*Math.sin(a),v=z+.08*Math.cos(a);
+      b.tri([u-.058,y-.062,v],[u+.06,y-.05,v],[u+h*.49*Math.cos(a),y+h*(.58+rnd()*.52),v+h*.41*Math.sin(a)],k%2?0x7c9147:0x9bab55);
+    }
+  };
   for(const s of [-1,1]){
-    pad(b,s*10,.04,8,11,21,0x647d42);
-    if(l)for(let i=-4;i<22;i+=2)pad(b,0,.05,i,6.8,1.91,0xcac3ac);
+    const slope=(u,z)=>[s*(5.73+10.6*u),.072+Math.sin(u*Math.PI)*(.79+.29*Math.cos(z*.59)),z];
+    const m=l?10:4;
+    for(let i=0;i<m;i++)for(let j=0;j<2*m;j++){
+      const u=i/m,v=(i+1)/m,z=-1+j*10/m,t=z+10/m;
+      b.quad(slope(u,z),slope(v,z),slope(v,t),slope(u,t),0x7b9554,.88);
+      if(l===2&&i>0&&rnd()>.46){
+        const a=u+rnd()*.07,c=z+rnd()*.8;
+        for(let k=0;k<1+4*rnd();k++)tuft(slope(a+.027*rnd(),c+.2*rnd()));
+      }
+    }
     for(const x of [4,14]){
       block(b,s*x,1,-10,.21,.24,19,chalk);
       if(l)for(let z=-19;z<=-1;z+=2)block(b,s*x,.75,z,.3,1.6,.3,base);
     }
     if(!l)continue;
-    for(const z of [13,15.2]){
-      const x=s*3.4,c=0x383d3c;
-      block(b,x,.18,z,1.8,.34,1.82,ash);
-      block(b,x,.54,z,.71,.38,1.12,c);
-      b.bar([x,.57,z+.18],[x,1.36,z-.18],.69,.5,c);
-      b.lathe(8,[[1.29,.14,c],[1.48,.248,c],[1.77,.21,c],[1.83,.13]],x,z-.31);
-      for(const t of [-1,1])b.bar([x+t*.31,1.28,z-.09],[x+t*.12,.89,z+.56],.2,.23,c);
-    }
     for(let i=0;i<4;i++){
-      const x=s*4.43,z=1.5+i*3;
-      block(b,x,.24,z,1.89,.48,1.42,grey);
-      if(!i){
-        b.lathe(8,[[.48,.53,ash],[1.54,.34,base],[2.04,.43,ash],[2.2,.19,base],[2.49,.25,grey],[2.77,.22]],x,z);
-        b.bar([x-s*.44,1.38,z],[x-s*.36,2.18,z],.23,.18,chalk);
-      }else{
-        const h=[0,1.47,1.05,.89][i];
-        for(const t of [-1,1])block(b,x+t*.54,h/2+.28,z,.27,h-.39,.44,ash);
-        block(b,x,h,z,1.51,.54,.58,ash);
-        b.lathe(8,[[h-.24,.34,ash],[h+.14,.42,base],[h+.36,.19]],x-.45*s,z);
-        b.lathe(8,[[h-.22,.31,ash],[h+.17,.37,base],[h+.33,.17]],x+.46*s,z);
-        b.bar([x+s*.65,h+.11,z],[x+s*.97,h*.59,z],.11,.15,grey);
-        for(const t of [-1,1])b.bar([x-s*.79,h+1/i,z+.12*t],[x-s*.64,h+1/i+.22,z+.16*t],.13,.14,grey);
-        b.bar([x-s*.53,h,z],[x-s*.72,h+.98/i,z],.54,.45,ash);
-        block(b,x-s*.92,h+.96/i,z,.65,.4,.35,base);
+      const [x,y,z]=slope(.55+.16*Math.sin(i*7),2+i*4.8),h=3.44+Math.cos(2*i);
+      b.bar([x,y-.72,z],[x,y+2,z],.28,.27,wood);
+      for(let k=0;k<16;k++){
+        const t=k/16,r=1.09-.57*t,a=k*2.4;
+        form(x+r*.45*Math.sin(a),y+1.37+(h-.7)*t,z+r*.45*Math.cos(a),r,1.15,r*.96,
+          [0x395a41,0x467253,0x406343,0x4b7146][k%4],k<10?.12:.79);
+      }
+      for(let k=1;k<=21;k++){
+        const r=1+1.33*Math.sin(k*7.3),u=x+r*Math.cos(k*2.4),v=z+r*Math.sin(k*2.4);
+        form(u,y+.085+.31*Math.sin(k*4),v,.86,.72,.788,k%3?0x688344:0x5a7946,.81);
+      }
+    }
+    // Paired at each side of the entrance, facing the mounds.
+    for(let i=0;i<2;i++)kneeling(b,l,s*(2.69+1.64*i),13.28,i);
+    for(let i=0;i<6;i++)honorGuard(b,l,s*4.42,.47+i*2.19,s,i);
+  }
+  if(l)for(const s of [-1,1]){
+    for(const [u,v,w,d] of [[s*8,-19.1,7,2],[s*15.44,-7.86,1.32,8.8],...(s>0?[[9.96,-10,5.5,8.13]]:[])]){
+      const n=l===2?12:6;
+      const p=(i,j)=>{
+        const a=2*i/n-1,c=2*j/n-1;
+        return [u+a*w,.053+.61*(1-a*a)*(1-c*c),v+c*d];
+      };
+      for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+        b.quad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),0x809852,.86);
+        if(l===2&&rnd()>.69)tuft(p(i+rnd(),j+rnd()));
       }
     }
   }
@@ -290,7 +438,7 @@ export function temples(scene,geo,anchors){
   }
   hall('岳王庙门楼',-1451,16,-1038,{width:31,depth:15,count:5,stairs:[10,6,11],tiers:[[5.8,1.58],[10.82,4.3]]},['岳王庙',8.53,5.51,1.72,3.89]);
   hall('忠烈庙',-1451,27,-1095,{width:39,depth:25,count:5,stairs:[15,11,23],tiers:[[8,1.97],[12.89,5.74]]},['心昭天日',10.72,10.12,7.21,2.21]);
-  put('岳飞与岳云墓园',-1505,18,-1060,24,4,Math.PI/2,graves);
+  put('岳飞与岳云墓园',-1505,18,-1060,24,7,Math.PI/2,graves);
   hall('净慈寺金刚殿',-70,8,1467,{width:31,depth:17,count:5,stairs:[8,5.9,11],tiers:[[6.53,4.86]],yellow:true},['敕建净慈禅寺',4.06,7.12,1.42,4.59]);
   hall('净慈寺大雄宝殿',-70,30,1540,{width:46,depth:34,count:7,stairs:[22,22,44],tiers:[[9.42,2.12],[15,6.03]],yellow:true},['具平等相',12.48,14.18,8.04,2.63]);
   hall('南屏晚钟钟楼',-120,11,1485,{width:17,depth:16,count:3,stairs:[8,6.4,11],tiers:[[6.1,1.46],[11.45,1.38],[16.44,4.12]],yellow:true,tower:true});
@@ -324,7 +472,25 @@ function courts(scene,geo){
       }
       function court(x1,z1,x2,z2,y){
         const w=x2-x1,d=z2-z1,X=(x1+x2)/2-x,Z=(z1+z2)/2-z;
-        block(b,X,y-5.03,Z,w,10,d,ash);
+        block(b,X,y-10.03,Z,w,20,d,ash);
+        if(l&&d>1.5&&w>1.5){
+          const rows=Math.floor(Math.min(y-1,16)/.8);
+          for(let j=0;j<rows;j++){
+            const h=y-.08-j*.8;
+            for(const side of [-1,1]){
+              face(b,X,h,Z+side*(d/2+.018),w,.043,grey);
+              const u=X+side*(w/2+.018);
+              b.quad([u,h,Z-d*.5],[u,h,Z+d*.5],[u,h+.043,Z+d*.5],[u,h+.043,Z-d*.5],grey);
+              if(l===2){
+                for(let k=1+j%2;k<w;k+=2)face(b,X-w/2+k,h-.8,Z+side*(d/2+.019),.034,.8,grey);
+                for(let k=1+j%2;k<d;k+=2){
+                  const v=Z-d*.5+k;
+                  b.quad([u,h,v],[u,h,v+.034],[u,h-.8,v+.034],[u,h-.8,v],grey);
+                }
+              }
+            }
+          }
+        }
         pad(b,X,y,Z,w,d,0x817e76);
         if(!l)return;
         const nx=Math.ceil(w/(l===2?2.3:4)),nz=Math.ceil(d/(l===2?1.38:3));
@@ -355,7 +521,13 @@ function courts(scene,geo){
         court(-130,1519.6,-124,1533,18.54);
         court(-124,1526.4,-101,1533,18.51);
         court(-116,1519.6,-101,1526.4,18.52);
-        court(-116,1513.4,-101,1519.6,15.49);
+        court(-117.05,1513.4,-101,1519.6,18.52);
+        // Carry the landing beneath the flight's first riser and cap the
+        // returns on both sides, up to the lateral staircase.
+        court(-124.08,1519.42,-115.92,1526.52,18.445);
+        court(-130,1513.4,-122.95,1519.6,18.54);
+        court(-101,1513.4,-94.02,1518,18.49);
+        court(-101,1524,-93.77,1533,18.51);
         for(let i=0;i<22;i++)court(-123,1498+i*.7,-117,1498.71+i*.7,11.32+i*.196);
         const n=l?42:10;
         for(let i=0;i<n;i++)court(-101+i*17/n,1518,-101+(i+1)*17/n,1524,18.54+(i+1)*10.9/n);

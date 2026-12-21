@@ -37,7 +37,7 @@ svg{width:19px;fill:none;stroke:currentColor;stroke-width:1.8}
 footer{position:fixed;left:48px;right:28px;bottom:18px;font-size:12px;color:var(--soft);pointer-events:none}footer a{pointer-events:auto}
 #story{width:min(620px,calc(100vw - 32px));max-height:82dvh;border:0;border-radius:10px;padding:0;background:#fbfdfc;color:var(--ink);overflow:hidden}
 #story[open]{display:flex}#sc{flex:1;min-width:0;overflow:auto;overscroll-behavior:contain;padding:34px}
-#story.read #sc{padding-top:0}#story.read #sx{top:7px}#story .vt{margin:0 0 10px}#story .help{margin:18px 0 0}.help dt{font:400 20px/1.5 var(--title);margin-top:18px}.help dd{margin:3px 0 0;font-size:16px;line-height:1.75}
+#story.read #sc{padding-top:0}#story.read #sx{top:7px}#story .vt{margin:0 0 10px}
 #how{margin-left:14px;font-size:14px;color:var(--deep);text-decoration:underline;text-underline-offset:4px;padding:6px 2px}#zf{font-size:14px!important}
 #hint{position:fixed;z-index:2;left:calc(50% + 150px);bottom:56px;transform:translateX(-50%);margin:0;padding:11px 22px;border-radius:24px;background:var(--ink);color:#fbfdfc;font-size:16px;white-space:nowrap;pointer-events:none}
 #story.read .back{position:sticky;top:-2px;z-index:1;display:block;width:100%;height:60px;padding:2px 96px 0 0;box-shadow:0 -3px 0 #fbfdfc;text-align:left;background:#fbfdfc}#sc{outline:0}#story .ver{margin-top:6px}#story article .err{display:inline;text-indent:0;border-bottom:1.5px dotted var(--red)}#story article .err:hover{color:#9a2f45}#tip{position:fixed;inset:auto;margin:0;max-width:260px;border:0;border-radius:8px;padding:9px 13px;background:#1d333c;color:#fbfdfc;font-size:14px;line-height:1.6;box-shadow:0 6px 20px #25404a55}.ver{display:inline-flex;border:1px solid #c5d6d6;border-radius:8px;overflow:hidden;margin:0 0 20px}.ver button{padding:7px 14px;font-size:14px;min-height:36px}.ver button+button{border-left:1px solid #c5d6d6}.ver [aria-pressed=true]{background:var(--ink);color:#fbfdfc}
@@ -48,7 +48,7 @@ footer{position:fixed;left:48px;right:28px;bottom:18px;font-size:12px;color:var(
 #sx{position:absolute;z-index:2;background:#e2eeeb;border-radius:22px;right:18px;top:16px;height:40px;padding:0 15px;font-size:15px;white-space:nowrap}#sx:hover{color:var(--deep)}
 #info h2{font:400 25px/1.3 var(--title);margin:6px 0 2px;color:var(--ink)}#info ul{list-style:none;margin:0 0 12px;padding:0;overflow:auto;max-height:calc(100dvh - 590px);min-height:120px;pointer-events:auto}
 #info li button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:5px 0;color:var(--ink)}#info li button::before{content:"";flex:none;width:11px;height:11px;border-radius:50%;background:var(--c)}#info li button:hover{color:var(--deep)}#info small{color:var(--soft);margin-left:auto;padding-right:8px;white-space:nowrap}
-@media(min-width:761px){#story{width:min(440px,38vw);margin:84px 40px auto auto;max-height:calc(100dvh - 112px);box-shadow:0 12px 40px #25404a38}#story.read{width:min(540px,42vw)}.picked :is(#zones,#people,#by,#how){display:none}}
+@media(min-width:761px){#story{width:min(440px,38vw);margin:84px 40px auto auto;max-height:calc(100dvh - 112px);box-shadow:0 12px 40px #25404a38}#story.read{width:min(540px,42vw)}.picked :is(#zones,.chips,#by,#how){display:none}}
 @media(max-height:860px) and (min-width:761px){aside{top:82px}h1{font-size:24px}#zones{margin-top:18px}#zones button{padding:4px 0;font-size:15px}#info{margin-top:10px}#legend ol i{width:20px;height:20px}}
 @media(max-width:760px){body::before{width:auto;right:0;bottom:auto;height:170px;background:linear-gradient(#f1f6f5f5 80%,#f1f6f500)}
  aside{left:0;right:0;top:0;width:auto;top:88px;padding:0 16px}h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
@@ -69,12 +69,12 @@ footer{position:fixed;left:48px;right:28px;bottom:18px;font-size:12px;color:var(
 #story .n{margin:0 0 12px}.found small{display:block;margin-top:3px;font-size:13px;color:var(--soft)}.found .snip{display:block;margin-top:5px;font-size:14px;line-height:1.7;color:var(--soft);overflow-wrap:anywhere}
 mark{background:#f8d3d3;color:inherit;border-radius:2px}::highlight(hit){background:#f8d3d3}
 @media(min-width:761px){#story.seek:not(.read){height:calc(100dvh - 112px)}}
-@media(max-height:860px) and (min-width:761px){#info ul{max-height:calc(100dvh - 530px)}#find{margin-top:12px;height:38px}#by{margin-top:10px}#how+#zones{margin-top:8px}#people{margin-top:10px}}
-#by{display:inline-flex;margin-top:20px;border:1px solid #c5d6d6;border-radius:18px;background:#fbfdfc;overflow:hidden;pointer-events:auto}#by button{padding:6px 17px;font-size:14px}#by [aria-pressed=true]{background:var(--ink);color:#fbfdfc}#by :focus-visible{outline-offset:-4px;border-radius:18px}#how+#zones{margin-top:14px}
-#people{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}#people button{padding:5px 13px;border-radius:18px;font-size:15px;background:#fbfdfc;border:1px solid #c5d6d6}#people button:hover{border-color:var(--red);color:var(--deep)}#people [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fbfdfc}
+@media(max-height:860px) and (min-width:761px){#info ul{max-height:calc(100dvh - 530px)}#find{margin-top:12px;height:38px}#by{margin-top:10px}#how+#zones{margin-top:8px}.chips{margin-top:10px}}
+#by{display:inline-flex;margin-top:20px;border:1px solid #c5d6d6;border-radius:18px;background:#fbfdfc;overflow:hidden;pointer-events:auto}#by button{padding:6px 11px;font-size:14px;white-space:nowrap}#by [aria-pressed=true]{background:var(--ink);color:#fbfdfc}#by :focus-visible{outline-offset:-4px;border-radius:18px}#how+#zones{margin-top:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.chips button{padding:5px 13px;border-radius:18px;font-size:15px;background:#fbfdfc;border:1px solid #c5d6d6}.chips button:hover{border-color:var(--red);color:var(--deep)}.chips [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fbfdfc}
 #pins .lit{z-index:3}.lit svg{transform:scale(1.2)}
-@media(max-height:860px) and (min-width:761px){#by{margin-top:10px}#by button{padding:4px 15px}#how+#zones{margin-top:8px}#people{margin-top:12px;gap:6px}#people button{padding:3px 11px;font-size:14px}}
-@media(max-width:760px){#by{margin-top:10px}#by button{padding:5px 13px;font-size:13px}#people{position:fixed;left:0;right:0;bottom:calc(44px + env(safe-area-inset-bottom));margin:0;flex-wrap:nowrap;overflow-x:auto;padding:4px 16px;scrollbar-width:none}#people button{flex:none;padding:9px 15px;border-radius:22px;font-size:14px;border-color:#fff0;box-shadow:0 1px 6px #25404a1f}.lit svg{transform:scale(.9)}}
+@media(max-height:860px) and (min-width:761px){#by{margin-top:10px}#by button{padding:4px 11px}#how+#zones{margin-top:8px}.chips{margin-top:12px;gap:6px}.chips button{padding:3px 11px;font-size:14px}}
+@media(max-width:760px){#by{margin-top:10px}#by button{padding:5px 13px;font-size:13px}.chips{position:fixed;left:0;right:0;bottom:calc(44px + env(safe-area-inset-bottom));margin:0;flex-wrap:nowrap;overflow-x:auto;padding:4px 16px;scrollbar-width:none}.chips button{flex:none;padding:9px 15px;border-radius:22px;font-size:14px;border-color:#fff0;box-shadow:0 1px 6px #25404a1f}.lit svg{transform:scale(.9)}}
 @media(max-width:760px){#find{position:fixed;right:16px;top:98px;width:auto;height:36px;margin:0;font-size:13px;gap:6px}#story.seek:not(.read){height:82dvh;max-height:82dvh}}
 @media(max-width:760px){#hint{left:50%;bottom:auto;top:150px;font-size:15px;padding:9px 18px}#how{margin-left:10px;font-size:14px}}
 /* 英文版 */
@@ -82,3 +82,37 @@ html[lang=en] .zn{font-size:20px;letter-spacing:0}html[lang=en] aside{white-spac
 html[lang=en] #story article p{text-indent:0;text-align:left;line-height:1.75;margin-bottom:.95em;overflow-wrap:break-word}#story article h3{font:400 22px/1.35 var(--title);margin:30px 0 12px}#story blockquote{margin:0 0 1.1em;padding-left:18px;border-left:2px solid var(--pink)}#story article blockquote p{margin:0!important}#story .from h3:not(:first-child){margin-top:18px}
 @media(max-width:760px){html[lang=en] .zn{font-size:13px}html[lang=en] #by button{padding:5px 9px;font-size:12.5px}html[lang=en] #how{font-size:12.5px;margin-left:8px;padding-left:0;padding-right:0}html[lang=en] #find{padding:0 11px}html[lang=en] #find span{font-size:0}html[lang=en] #find span::after{content:"Search";font-size:13px}}
 #zoom #zf{font-size:13px;line-height:1.25;white-space:normal;height:50px;padding:0 6px;text-align:center}#sx{width:40px;padding:0;font-size:24px;line-height:1}
+@media(min-width:761px){#how{display:none}}
+@media(max-width:760px){#how{height:34px;padding:0 13px;margin-left:8px;border:1px solid #c5d6d6;border-radius:18px;background:#fbfdfc;color:var(--ink);font-size:13px;text-decoration:none;margin-top:10px;vertical-align:top}html[lang=en] #how{padding:0 9px;margin-left:6px}
+ .key #legend{display:block;z-index:4;left:16px;top:144px;bottom:auto;padding:16px 18px;border-radius:12px;background:#fbfdfc;box-shadow:0 6px 24px #25404a40}}
+.to3d{display:inline-block;margin:18px 0 4px;padding:8px 17px;border:1px solid var(--ink);border-radius:20px;color:var(--ink);font-size:15px;line-height:1.5;text-decoration:none}.to3d:hover{border-color:var(--red);color:var(--deep)}
+/* 选中景区、题材或人物后，图例只留颜色一行，让出位置给故事列表 */
+@media(min-width:761px){.picked #legend :is(.g,ul){display:none}.picked #info ul{max-height:calc(100dvh - 520px)}}
+@media(max-height:860px) and (min-width:761px){.picked #info ul{max-height:calc(100dvh - 460px)}}
+/* 手机上三种浏览方式、图例、检索排在一行：检索按钮缩短 */
+@media(max-width:760px){#find{padding:0 12px}#find span{font-size:0}#find span::after{content:"检索";font-size:13px}html[lang=en] #find{width:36px;padding:0;justify-content:center;gap:0}html[lang=en] #find span::after{content:none}}
+@media(max-width:374px){#find{width:36px;padding:0;justify-content:center;gap:0}#find span::after{content:none}#by button{padding:5px 10px}}
+
+/* 推荐线路：电脑上竖排，手机上和题材、人物一样横排；选中后按站编号，用线连起来 */
+#labels{z-index:3}#pins .gone{opacity:0!important;visibility:hidden!important}
+.pin[data-n]{--c:#9a2f45!important}.pin[data-n] svg{fill-opacity:1;stroke:#fbfdfc;stroke-width:1.3;stroke-dasharray:none;fill:var(--c)}.pin[data-n]::after{content:attr(data-n);position:absolute;left:0;right:0;top:2px;font-size:13px;line-height:20px;font-weight:600;text-align:center;color:#fbfdfc;pointer-events:none}
+body:has(#story[open]) .pin.now svg{transform:scale(1.35)}.pin[data-n] svg,.pin[data-n]:hover svg,body:has(#story[open]) .pin[data-n].now svg{transform:none}body:has(#story[open]) .pin[data-n].now{--c:#c2455a!important;z-index:4!important}
+#info li button[data-n]::before{content:attr(data-n);width:20px;height:20px;background:#9a2f45;color:#fbfdfc;font-size:12px;line-height:20px;text-align:center}
+#story .step{margin:0 0 6px;color:var(--deep)}
+#story .onto{display:block;width:100%;margin-top:22px;padding:13px 18px;border-radius:12px;background:var(--ink);color:#fbfdfc;text-align:left;line-height:1.35}#story .onto:hover{background:var(--deep)}.onto small{display:block;font-size:13px;opacity:.8}.onto b{font:400 21px/1.35 var(--title)}
+#routes small{margin-left:auto;font-size:13px;color:var(--soft)}
+@media(min-width:761px){#routes{display:block;width:220px}#routes button{display:flex;align-items:baseline;width:100%;padding:11px 2px;border:0;border-bottom:1px solid #c5d6d6;border-radius:0;background:none;font:400 20px/1.3 var(--title);text-align:left}#routes button:hover{color:var(--deep)}#routes small{font-family:var(--sans)}}
+@media(max-width:760px){#routes small{display:none}#by button{padding:5px 7px}html[lang=en] #by button{padding:5px 5px;font-size:12px}html[lang=en] #how{padding:0 8px;margin-left:5px}#find{width:36px;padding:0;justify-content:center;gap:0}#find span::after,html[lang=en] #find span::after{content:none}#how{margin-left:6px;padding:0 10px}}
+@media(max-width:374px){aside{padding:0 10px}#find{right:10px}#by button{padding:5px 4px}#how{padding:0 7px;margin-left:4px}}
+@media(min-width:761px){.onroute #legend{display:none}} /* 选中线路后标记不再按故事多少分颜色，图例收起 */
+/* 线路上的景点显示图案时，编号移到地名前面 */
+.p.site.arted[data-n]::before{content:attr(data-n);left:-21px;top:-2px;width:18px;height:18px;background:#9a2f45;color:#fbfdfc;font-size:12px;line-height:18px;letter-spacing:0;text-align:center;text-shadow:none}
+/* 线路介绍和站点列表下面的说明：放不下时整栏一起滚动 */
+#info .intro{color:var(--ink);line-height:1.75;margin:6px 0 10px}#info .hint{font-size:13px;line-height:1.7;margin:2px 0 12px}
+@media(min-width:761px){.onroute #info{box-sizing:border-box;width:256px;padding-right:12px;max-height:calc(100dvh - 268px);overflow:auto;pointer-events:auto;scrollbar-width:thin}.onroute.picked #info ul{max-height:none;min-height:0;overflow:visible}}
+/* 线路的小标记：像一枚小印章，跟在线路名右边，出现时盖一下 */
+.mk{display:inline-block;flex:none;position:relative;top:-5px;margin-left:-8px;padding:3px 6px 3px 11px;border:1px solid currentColor;border-radius:3px;color:var(--deep);font:400 13px/1 var(--title);letter-spacing:0;white-space:nowrap;vertical-align:middle;opacity:.68;transform:rotate(-10deg);animation:stamp .38s .25s ease-out both}
+@keyframes stamp{0%{opacity:0;transform:rotate(-18deg) scale(1.6)}65%{opacity:.68;transform:rotate(-10deg) scale(.95)}100%{opacity:.68;transform:rotate(-10deg)}}
+@media(prefers-reduced-motion:reduce){.mk{animation:none!important}}
+@media(min-width:761px){#routes{width:268px}#routes .mk{align-self:center}.onroute #info{width:288px}html[lang=en] #routes{width:346px}html[lang=en] #routes button{font-size:17px;letter-spacing:0}html[lang=en] #routes small{padding-left:12px;white-space:nowrap}}
+@media(max-width:760px){#routes [aria-pressed=true] .mk{color:inherit}}

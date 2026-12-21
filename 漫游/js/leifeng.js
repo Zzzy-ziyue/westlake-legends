@@ -290,12 +290,21 @@ function paving(b,h,r,u,start,end,count,snow){
 // Low stone podium around the protected brick remains.
 function terrace(b,a,level){
   const r=28.6,y=9.85;
-  const layers=[[-.28,30,0x70695f],[.36,30,granite],[.71,29.3,0xaaa396],
+  // Return the stone apron below the hillside. Close each wedge at the
+  // entrance sill as well as below it so neither orbit exposes the interior.
+  b.tri([0,-.28,0],wall(30,-.28,0),wall(30,-.28,1),granite);
+  b.tri([0,-14,0],wall(35,-14,1),wall(35,-14,0),0x73736a);
+  const layers=[[-14,35,0x858174],[-1.6,31.54,granite],[-.71,31.54,0xb1a999],
+    [-.44,30.71,0x948e7e],[-.28,30,0x70695f],[.36,30,granite],[.71,29.3,0xaaa396],
     [1.06,29.3,granite],[1.23,28.7,0xaaa397],[8.72,28.7,0x656158],[8.98,29.24,0xbcb5a6],
     [9.30,29.24,granite],[9.44,29.52,0xd7cfbc],[9.71,29.52,0x9e9789],[y,29.33,0xc8c1af]];
   for(let i=0;i<layers.length-1;i++){
     const [l,u,c]=layers[i],[h,v]=layers[i+1];
     band(b,l,u,h,v,c);
+  }
+  if(level)for(let i=0;i<4;i++){
+    const h=1.36+i*.14;
+    beamAt(b,28.87,h,0,1,.11,i%2?granite:0xb3ab9c);
   }
   const cuts=level===2?24:1;
   paving(b,y,29.33,24.4,0xcfc8b9,0xbfb8ac,cuts,true);
@@ -322,7 +331,10 @@ function terrace(b,a,level){
     if(level===2){
       for(let k=0;k<2;k++)a.strip('blocks',28.74,1.236+k*3.725,3.724,j/3,(j+1)/3);
       for(let k=0;k<3;k++)a.strip('door',28.81,2.07,5.61,(j+.215+k*.19)/3,(j+.405+k*.19)/3);
-    }else face(b,28.75,2.07,7.65,shadow,(j+.215)/3,(j+.785)/3);
+    }else{
+      face(b,28.75,2.07,7.65,0x64544a,(j+.215)/3,(j+.785)/3);
+      for(let k=0;k<=6;k++)face(b,28.79,2.07,7.65,0x937150,(j+.209+k*.095)/3,(j+.223+k*.095)/3);
+    }
     beamAt(b,28.94,7.75,(j+.185)/3,(j+.815)/3,.28,granite);
     beamAt(b,28.94,2.00,(j+.185)/3,(j+.815)/3,.24,buff);
   }

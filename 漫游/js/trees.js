@@ -203,54 +203,84 @@ export function autumnTint(spec,i){
   return autumnPalette[base+Math.floor(seed*4)];
 }
 
-// Split only the trees beside guided views. Preserve the original random
-// sequence and send all sub-canopy sprites to their parent's distant layer.
-export function nearGroves(scene,sites,pts,trees,spec,parents,mat,sprites){
-  const groups=sites.filter(s=>s[3][3]<600).map(([,key,,pose])=>{
-    const [x,z]=pts[key]||[pose[0],pose[2]];
-    return {key,x,z,r:Math.min(151,93+pose[3]*.17),ids:[],batches:Array.from({length:6},()=>[])};
+// Billboard batches cover the broad hills. Close trees switch one by one,
+// with a seed-dependent radius and hysteresis, keeping their original roots.
+export function nearGroves(scene,sites,pts,trees,spec,parents,mat,sprites,geo){
+  const compact=matchMedia('(max-width:700px), (pointer:coarse)').matches;
+  const centres=sites.filter(s=>s[3][3]<600).map(([,key,,p])=>{
+    const [x,z]=pts[key]||[p[0],p[2]];
+    return [x,z,Math.min(151,93+p[3]*.17)**2];
   });
-  const rest=[],owner=[],compact=matchMedia('(max-width:700px), (pointer:coarse)').matches;
+  const tiles=new Map(),local=[],family=[],skip=[],cards=[],counts=Array(6).fill(0);
+  const reflected=[];
   for(let i=0;i<trees.length/3;i++){
-    if(!spec[4*i])continue;
-    const x=trees[3*i],z=trees[3*i+2],type=spec[4*i+1],parent=parents[i];
-    const group=parent!==undefined?owner[parent]:type<5?
-      groups.find(g=>(x-g.x)**2+(z-g.z)**2<g.r*g.r):null;
-    if(!group){rest.push(i);continue}
-    group.ids.push(i);
-    if(parent!==undefined)continue;
-    owner[i]=group;
-    const kind=type===4?2:spec[i*4+2]===1?1:0;
-    group.batches[kind*2+(spec[4*i+3]>.5?1:0)].push(i);
+    const x=trees[3*i],y=trees[3*i+1],z=trees[3*i+2],h=spec[4*i],type=spec[4*i+1],r=spec[4*i+3],parent=parents[i];
+    if(!h)continue;
+    const near=type<5&&centres.some(([u,v,d])=>(x-u)**2+(z-v)**2<d);
+    if(compact&&(parent!==undefined?skip[parent]||r<.72:
+      type!==4&&(r*77.73)%1<(near?.16:type>=6?.36:.27))){skip[i]=true;continue}
+    if(near){
+      const kind=type===4?2:spec[i*4+2]===1?1:0;
+      const k=kind*2+(!compact&&r>.5?1:0);
+      const tr=new T.Object3D();
+      tr.position.set(x,y,z);tr.rotation.y=r*13.49;
+      tr.scale.set(h*(.86+r*.24),h,h*(1.12-r*.24));tr.updateMatrix();
+      const shape={matrix:tr.matrix,color:autumnTint(spec,i),k,level:2,
+        bounds:new T.Sphere(vec(x,y+h*.5,z),h*.9),radius:.84+.32*((r*21.71)%1)};
+      local.push(shape);family[i]=shape;counts[k]++;
+    }else if(parent!==undefined)family[i]=family[parent];
+    if(family[i])cards.push(i);
+    else{
+      const id=Math.floor(x/1360)+32*Math.floor(z/1360);
+      if(!tiles.has(id))tiles.set(id,[]);
+      tiles.get(id).push(i);
+    }
+    if(parent===undefined&&y<22&&h>=10&&geo.field(x,z)<177)reflected.push(i);
   }
-  const cache=[],tr=new T.Object3D();
-  scene.add(sprites(rest));
-  for(const {key,x,z,ids,batches} of groups){
-    if(!ids.length)continue;
-    const lod=new T.LOD();lod.name='近景树木 · '+key;
-    lod.position.set(x,trees[3*ids[0]+1],z);
-    for(const distance of [0,compact?132:207,compact?324:454])lod.addLevel(new T.Group(),distance,.086);
-    lod.levels[2].object.add(sprites(ids));
-    lod.update=function(camera){
-      T.LOD.prototype.update.call(this,camera);
-      const level=this.getCurrentLevel(),node=this.levels[level].object;
-      if(node.children.length)return;
-      batches.forEach((list,k)=>{
-        if(!list.length)return;
-        const variant=level*6+k,kind=Math.floor(k/2);
-        cache[variant]??=treeGeometry(kind,k%2,level===0);
-        const mesh=new T.InstancedMesh(cache[variant],mat,list.length);
-        mesh.name=species[kind]+(k%2+1);
-        list.forEach((i,j)=>{
-          const r=spec[i*4+3],h=spec[i*4];
-          tr.position.fromArray(trees,3*i).sub(lod.position);
-          tr.rotation.y=r*13.49;tr.scale.set(h*(.86+r*.24),h,h*(1.12-r*.24));
-          tr.updateMatrix();mesh.setMatrixAt(j,tr.matrix);mesh.setColorAt(j,autumnTint(spec,i));
-        });
-        node.add(mesh);
-      });
-      node.updateMatrixWorld(true);
-    };
-    scene.add(lod);
+  sprites.forest(scene,tiles.values(),sprites);
+  if(reflected.length){
+    const reflection=sprites(reflected);
+    reflection.name='岸林倒影';reflection.layers.set(1);reflection.userData.reflect=true;scene.add(reflection);
   }
+  if(!local.length)return;
+  const far=sprites(cards);scene.add(far);
+  const arrays=['spec','root','fall'].map(k=>{
+    const attr=far.geometry.attributes[k];
+    attr.setUsage(T.DynamicDrawUsage);return [attr,attr.array.slice()];
+  });
+  const meshes=[];
+  for(let k=0;k<6;k++)if(counts[k])for(let l=compact?1:0;l<2;l++){
+    const kind=k>>1,mesh=new T.InstancedMesh(treeGeometry(kind,k%2,l===0),mat,counts[k]);
+    mesh.name=species[kind]+(l?' · 中':' · 近');mesh.frustumCulled=false;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.count=0;
+    meshes[k+l*6]=mesh;scene.add(mesh);
+  }
+  const before=geo.updateGrove;
+  geo.updateGrove=(camera,frustum)=>{
+    before?.(camera,frustum);
+    let changed=false;
+    for(const m of meshes)if(m)m.count=0;
+    for(const o of local){
+      const d=o.bounds.center.distanceTo(camera.position)/o.radius;
+      const l=!compact&&d<(o.level===0?173:155)?0:
+        d<(compact?277:420)*(o.level===2?.94:1)?1:2;
+      if(l!==o.level){changed||=l===2||o.level===2;o.level=l}
+      if(l===2||!frustum.intersectsSphere(o.bounds))continue;
+      const m=meshes[l*6+o.k];
+      m.setMatrixAt(m.count,o.matrix);m.setColorAt(m.count++,o.color);
+    }
+    for(const m of meshes)if(m){
+      m.visible=m.count>0;
+      if(m.count){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
+    }
+    if(changed){
+      let n=0;
+      for(let i=0;i<cards.length;i++)if(family[cards[i]].level===2){
+        for(const [a,v] of arrays)for(let j=0;j<a.itemSize;j++)a.array[n*a.itemSize+j]=v[i*a.itemSize+j];
+        n++;
+      }
+      for(const [a] of arrays)a.needsUpdate=true;
+      far.geometry.instanceCount=n;
+    }
+  };
 }

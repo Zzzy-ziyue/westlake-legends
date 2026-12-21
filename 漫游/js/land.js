@@ -1,4 +1,5 @@
 import {southern} from './southern.js';
+import {gardens,waterside} from './gardens.js';
 import {huxin} from './huxin.js';
 import {pinghu} from './pinghu.js';
 import {fields} from './fields.js';
@@ -75,6 +76,12 @@ export async function geo(){
     const i=Math.floor(x)+qty*Math.floor(z),a=x%1,b=z%1;
     return lerp(lerp(levels[i],levels[i+1],a),lerp(levels[i+qty],levels[i+qty+1],a),b);
   }
+  function surface(x,z){
+    const i=Math.floor(x/40)+200,j=Math.floor(z/40)+200,k=i+qty*j;
+    const u=x/40+200-i,v=z/40+200-j;
+    return u+v<1?dry[k]*(1-u-v)+dry[k+1]*u+dry[k+qty]*v:
+      dry[k+qty+1]*(u+v-1)+dry[k+1]*(1-v)+dry[k+qty]*(1-u);
+  }
   const shade=document.createElement('canvas');shade.width=shade.height=2048;
   const ink=shade.getContext('2d');ink.fillStyle='white';ink.fillRect(0,0,2048,2048);
   const blob=document.createElement('canvas');blob.width=blob.height=48;
@@ -109,7 +116,7 @@ export async function geo(){
     tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
     U.shore.value=tex;
   }
-  return {field,ground,dry,lake,city,pts,ways,shadow,shade,fitBanks,seedHeights,region,reserves,blocked,waterBands};
+  return {field,ground,surface,dry,lake,city,pts,ways,shadow,shade,fitBanks,seedHeights,region,reserves,blocked,waterBands};
 }
 
 export function land(scene,geo){
@@ -125,26 +132,35 @@ export function land(scene,geo){
     if(i>=400*qty)xyz.setZ(i,10300);
   }
   g.computeVertexNormals();
-  // Reuse the full vertex grid and normals. In lake views a coarser index
-  // buffer is enough outside the central 7 km. Stitch the four shared edges.
-  const fine=g.index,indices=[],lo=112,hi=288;
-  const emit=(a,b,c,d)=>indices.push(a,b,c,b,d,c);
+  // A single, fixed stitched mesh. Keep the full DEM at the lake and at every
+  // hillside site, even when distant. Omit only interior vertices in outer tiles.
+  const indices=[],mirror=[],tiles=new Set();
+  for(let j=0;j<400;j+=4)for(let i=0;i<400;i+=4){
+    const x=(i-198)*40,z=(j-198)*40;
+    if((x>-3020&&x<2050&&z>-2520&&z<2250)||
+       [[-4620,410,730],[-3640,2340,670],[-1900,3520,420],[-1770,5170,470],[185,3520,380],
+        [-4400,-780,460],[-2640,2260,480]].some(([u,v,r])=>Math.hypot(u-x,v-z)<r))
+      tiles.add(i+j*qty);
+  }
   for(let j=0;j<400;j+=4)for(let i=0;i<400;i+=4){
     const a=i+j*qty,b=a+4*qty,c=a+4,d=b+4;
-    if(i>=lo&&i<hi&&j>=lo&&j<hi){
+    mirror.push(a,b,c,b,d,c);
+    if(tiles.has(a)){
       for(let z=0;z<4;z++)for(let x=0;x<4;x++){
-        const k=a+x+z*qty;emit(k,k+qty,k+1,k+qty+1);
+        const k=a+x+z*qty;indices.push(k,k+qty,k+1,k+qty,k+qty+1,k+1);
       }
-    }else if(((i===lo-4||i===hi)&&j>=lo&&j<hi)||((j===lo-4||j===hi)&&i>=lo&&i<hi)){
+    }else{
       const center=a+2+qty*2;
-      for(const [p,q,adj] of [[a,b,i===hi],[b,d,j===lo-4],[d,c,i===lo-4],[c,a,j===hi]]){
-        const n=adj?4:1;
+      const edges=[[a,b,a-4],[b,d,a+qty*4],[d,c,a+4],[c,a,a-qty*4]];
+      if(!edges.some(e=>tiles.has(e[2]))){indices.push(a,b,c,b,d,c);continue}
+      for(const [p,q,other] of edges){
+        const n=tiles.has(other)?4:1;
         for(let k=0;k<n;k++)indices.push(center,p+(q-p)*k/n,p+(q-p)*(k+1)/n);
       }
-    }else emit(a,b,c,d);
+    }
   }
-  const reduced=new T.Uint32BufferAttribute(indices,1);
-  geo.showRegion=active=>{geo.rim.visible=active;g.setIndex(active?fine:reduced)};
+  g.setIndex(indices);
+  geo.showRegion=active=>{geo.rim.visible=active};
   const tex=new T.CanvasTexture(shade);tex.flipY=false;
   let mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms:{...U,ao:uniform(tex)},
     vertexShader:`varying vec3 world;varying vec3 norm;
@@ -166,13 +182,32 @@ export function land(scene,geo){
       vec3 mountain=mix(nearHill,farHill,smoothstep(14.,300.,world.y)*.6+softness*.42);
       vec3 col=mix(turf,mountain,smoothstep(1.,47.,world.y));
       col*=.66+.48*light+(rough-.5)*.3+softness*.15;
-      col=mix(col,vec3(.86,.80,.67)+winter*.13,smoothstep(.0,.92,mask.b)*.94);
-      col*=mix(1.,.60+.40*texture2D(ao,uv).r,inside?1.:0.);
-      col=mix(vec3(.68,.65,.54)+winter*.22,col,smoothstep(.50,.519,mask.g));
+      float close=1.-smoothstep(310.,1120.,d);
+      float meadow=smoothstep(7.,49.,world.y)*close;
+      // Warm patches of loam, flecks of gravel and fallen leaves, in metres.
+      if(close>0.){
+        vec2 p=world.xz;
+        float clump=noise(p*.38+rough*2.5);
+        float grain=noise(p*2.3)*.6+noise(p*5.3)*.4;
+        vec3 soil=mix(vec3(.47,.392,.285),vec3(.72,.63,.418),clump);
+        vec3 herbs=mix(vec3(.385,.50,.244),vec3(.65,.722,.367),rough);
+        herbs+=autumn*vec3(.186,-.08,-.065)-summer*vec3(.119,.07,.032);
+        float bareSoil=smoothstep(.465,.759,.33*softness+.37*rough+.3*clump);
+        vec3 mat=mix(herbs,soil,bareSoil);
+        mat=mix(mat,vec3(.744,.685,.57),smoothstep(.746,.901,grain)*.69);
+        mat+=.144*(grain-.5)+.13*(clump-.5);
+        col=mix(col,mat*(.68+.40*light),(.15*close+.57*meadow)*(1.-winter));
+      }
+      col=mix(col,vec3(.86,.80,.67),smoothstep(.0,.92,mask.b)*.94);
+      col=mix(vec3(.68,.65,.54),col,smoothstep(.50,.519,mask.g));
+      vec3 snow=mix(vec3(.718,.816,.889),vec3(.976,.986,1.),clamp(.24+.70*light,0.,1.));
+      snow+=.075*(rough-.46)+.059*(softness-.5);
+      col=mix(col,snow,winter*smoothstep(.31,.88,norm.y));
+      col*=mix(1.,.64+.36*texture2D(ao,uv).r,inside?1.:0.);
       if(!inside){
         float brook=smoothstep(.07,.3,mask.r);
         col=mix(col,mix(aqua,vec3(.79,.89,.89),.21+.34*winter),brook);
-        col=mix(col,vec3(.73,.68,.54)+winter*.23,(1.-smoothstep(.51,.549,mask.g))*.62);
+        col=mix(col,mix(vec3(.73,.68,.54),snow,winter),(1.-smoothstep(.51,.549,mask.g))*.62);
       }
       col=haze(col,world);
       if(!inside)col=mix(col,mist,boundary(world.xz));
@@ -180,6 +215,10 @@ export function land(scene,geo){
   }));
   mesh.renderOrder=-1;
   scene.add(mesh);
+  const outline=new T.BufferGeometry();
+  outline.setAttribute('position',xyz);outline.setAttribute('normal',g.attributes.normal);outline.setIndex(mirror);
+  const rim=new T.Mesh(outline,mesh.material);rim.name='山影';rim.layers.set(1);rim.userData.reflect=true;
+  rim.renderOrder=-1;scene.add(rim);
   const vertices=[],colors=[];
   for(let poly of lake.polygons)for(let ring of poly){
     let a=local(ring[ring.length-1]);
@@ -195,9 +234,61 @@ export function land(scene,geo){
   scene.add(new T.Mesh(edge,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})));
 }
 
+// Keep a spatial catalogue per material, then compact visible cells into one
+// instanced draw. Re-upload only when the set of cells changes.
+function instanceGrid(geo){
+  const batches=[];
+  geo.batch=(mesh,size,reach=Infinity)=>{
+    if(!mesh.count)return;
+    const grid=new Map(),matrix=new T.Matrix4(),box=new T.Box3();
+    mesh.geometry.computeBoundingBox();
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,matrix);
+      const a=matrix.elements,id=Math.floor(a[12]/size)+256*Math.floor(a[14]/size);
+      if(!grid.has(id))grid.set(id,{box:new T.Box3(),ids:[]});
+      const cell=grid.get(id);cell.ids.push(i);
+      cell.box.union(box.copy(mesh.geometry.boundingBox).applyMatrix4(matrix));
+    }
+    const arrays=[mesh.instanceMatrix,mesh.instanceColor].map(a=>{
+      a.setUsage(T.DynamicDrawUsage);
+      return [a,a.array.slice()];
+    });
+    mesh.frustumCulled=false;
+    batches.push({mesh,reach,cells:[...grid.values()],arrays});
+  };
+  const matrix=new T.Matrix4(),frustum=geo.frustum=new T.Frustum();
+  geo.nearWindows=camera=>{
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    for(const {mesh,reach,cells,arrays} of batches){
+      if(!mesh.parent.visible)continue;
+      let dirty=false;
+      for(const c of cells){
+        const show=frustum.intersectsBox(c.box)&&c.box.distanceToPoint(camera.position)<reach*(c.on?1.12:1);
+        if(show!==c.on){dirty=true;c.on=show}
+      }
+      if(!dirty)continue;
+      let n=0;
+      for(const c of cells)if(c.on)for(const i of c.ids){
+        for(const [a,v] of arrays){
+          const k=a.itemSize;
+          for(let j=0;j<k;j++)a.array[n*k+j]=v[i*k+j];
+        }
+        n++;
+      }
+      mesh.count=n;mesh.visible=!!n;
+      for(const [a] of arrays){
+        a.clearUpdateRanges();
+        if(n){a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true}
+      }
+    }
+    geo.updateGrove?.(camera,frustum);
+  };
+}
+
 // A single draw per building material. Small lakeside houses get overhanging tile roofs.
 function buildings(scene,geo){
   const {city,ground,field,shadow,pts}=geo;
+  instanceGrid(geo);
   const wall=[],roof=[],details=[];
   const hidden=new Set();
   const omit=['雷峰塔','保俶塔','南屏晚钟','湖心亭','小瀛洲曲桥亭','小瀛洲北桥亭','小瀛洲中亭','平湖秋月','阮公墩','曲院风荷','花港观鱼','柳浪闻莺'];
@@ -237,38 +328,28 @@ function buildings(scene,geo){
   // Keep the seed sequence when replacing the old box bridges on Xiaoyingzhou.
   const removed=geo.lake.trails.reduce((sum,t)=>sum+2*(t.coords.length-1),0);
   const hip=new T.CylinderGeometry(.18,.707,1,4).rotateY(Math.PI/4).translate(0,.43,0);
-  let roofs=[];
+  const compact=matchMedia('(max-width:700px), (pointer:coarse)').matches;
   function batch(data,g,canSnow=false){
-    let m=new T.InstancedMesh(g,new T.MeshLambertMaterial(),data.length);
+    let m=new T.InstancedMesh(g,canSnow?A.frosted():new T.MeshLambertMaterial(),data.length);let n=0;
     const o=new T.Object3D();
     data.forEach(([x,y,z,w,h,d,a,c],i)=>{
-      if(hidden.has(data[i])){w=0;h=0;d=0}
       const brightness=(data===wall||canSnow) ? .78+rand()*.31:data[i][8];
+      if(hidden.has(data[i]))return;
       o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.y=a;o.updateMatrix();
-      m.setMatrixAt(i,o.matrix);m.setColorAt(i,new T.Color(c).multiplyScalar(brightness));
-    });scene.add(m);if(canSnow)roofs.push([m,m.instanceColor.array.slice()]);return m;
+      m.setMatrixAt(n,o.matrix);m.setColorAt(n++,new T.Color(c).multiplyScalar(brightness));
+    });
+    m.count=n;scene.add(m);
+    geo.batch(m,data===details?177:504,data===details?(compact?304:590):Infinity);
   }
   // Submit window mullions by neighbourhood, keeping distant silhouettes.
   // Consume random colours in the original order so that every house retains its paint.
-  const cube=new T.BoxGeometry(),tiles=new Map(),span=720;
+  const cube=new T.BoxGeometry();
   batch(wall,cube);
   for(let q=0;q<removed;q++)rand();
-  for(const detail of details){
-    detail[8]=.78+rand()*.31;
-    if(hidden.has(detail))continue;
-    const id=Math.floor(detail[0]/span)+32*Math.floor(detail[2]/span);
-    if(!tiles.has(id))tiles.set(id,[]);
-    tiles.get(id).push(detail);
-  }
-  const windows=Array.from(tiles.values(),data=>{
-    const m=batch(data,cube);m.computeBoundingSphere();
-    return m;
-  });
-  geo.nearWindows=camera=>{
-    for(const m of windows)m.visible=m.boundingSphere.distanceToPoint(camera.position)<780;
-  };
+  for(const detail of details)detail[8]=.78+rand()*.31;
+  batch(details,cube);
   batch(roof.filter(b=>!b[8]),hip,true);batch(roof.filter(b=>b[8]),new T.BoxGeometry(),true);
-  return w=>{for(let [m,a] of roofs){let arr=m.instanceColor.array;for(let i=0;i<a.length;i++)arr[i]=lerp(a[i],.90,w*.89);m.instanceColor.needsUpdate=true}};
+
 }
 
 export function landmarks(scene,geo){
@@ -277,12 +358,13 @@ export function landmarks(scene,geo){
   geo.travel=travelField(geo);geo.footprints=[];
   function place(o,name,scale,y=undefined,rotation=0){
     const [x,z]=Array.isArray(name)?name:pts[name];
-    o.scale.setScalar(scale);o.position.set(x,y??ground(x,z)-.4,z);o.rotation.y=rotation;scene.add(o);
+    o.scale.setScalar(scale);o.position.set(x,y??ground(x,z)-.4,z);o.rotation.y=rotation;o.userData.reflect=true;scene.add(o);
     return o;
   }
+  const decks=[];
   function base([x,z],w,d,y,rot=0,color=0xada38b){
-    const slab=new T.Mesh(new T.BoxGeometry(w,y+1,d),new T.MeshLambertMaterial({color}));
-    slab.position.set(x,(y-1)/2,z);slab.rotation.y=rot;scene.add(slab);return slab;
+    const m=new T.Matrix4().makeRotationY(rot).scale(new T.Vector3(w,y+1,d));
+    decks.push([m.setPosition(x,(y-1)/2,z),new T.Color(color)]);
   }
   function pagoda(fn,name,s,r){
     let [x,z]=pts[name],y=ground(x,z);
@@ -309,12 +391,13 @@ export function landmarks(scene,geo){
       place(pinghu(),name,1,y);
     }else{
       geo.travel.mark(x,z,s*9,y+s*14);
-      base([x,z],s*13,s*12,y,.21);
-      const building=name==='花港观鱼'?A.gardenPavilion(4):name==='柳浪闻莺'?A.gardenPavilion(6):A.pavilion(false);
-      place(building,name,s,y,.21);
+      if(name==='阮公墩'){
+        base([x,z],s*13,s*12,y,.21);place(A.pavilion(false),name,s,y,.21);
+      }else waterside(scene,geo,name,s,y);
     }
     shadow(x,z,19*s);anchors.push([x,z,7.6*s]);
   }
+  gardens(scene,geo);
   // Preserve the tree generator's original sampling order on the rest of the lake.
   anchors.push([-177,1551,19.24],[-58,1560,20.8],[-70,1486,14.04],[-127,1537,11.96]);
   stages(scene,geo,geo.footprints);
@@ -335,7 +418,7 @@ export function landmarks(scene,geo){
         base([x0,z0],(len-size)/2+2,9.1*factor,factor+.2,rot,0xbcb6a2);
         for(let side of [-1,1]){
           let edge=side*factor*4.18;
-          const b=base([x0+Math.sin(rot)*edge,z0+Math.cos(rot)*edge],(len-size)/2+2,.6,1.52*factor,rot,0xd7d1ba);
+          base([x0+Math.sin(rot)*edge,z0+Math.cos(rot)*edge],(len-size)/2+2,.6,1.52*factor,rot,0xd7d1ba);
           anchors.push([x0+Math.sin(rot)*edge,z0+Math.cos(rot)*edge,3.8]);
         }
       }
@@ -352,7 +435,7 @@ export function landmarks(scene,geo){
   }
   for(let [x,z,s] of craft){
     if(field(x,z)>104)continue;
-    let rot=rand()*6.28;let b=place(A.boat(),[x,z],s,.14,rot);
+    let rot=rand()*6.28;let b=new T.Object3D();b.scale.setScalar(s);
     let travel=clamp(115-field(x,z),5,89);
     for(let sign of [-1,1])for(let d=0;d<travel+15;d+=6)if(field(x+Math.cos(rot)*d*sign,z-Math.sin(rot)*d*sign)>116){travel=Math.max(0,d-17);break}
     boats.push([b,rot,travel,rand()*6.28,x,z]);
@@ -363,12 +446,35 @@ export function landmarks(scene,geo){
   const additions=new T.Group();
   fields(additions,geo);sanctuaries(additions,geo);
   riverside(scene,geo);geo.rim.add(additions);
-  let snow=buildings(scene,geo);
-  return {anchors,snow(w){A.setSnow(w);snow(w)},sail(t){
+  buildings(scene,geo);
+  const abutments=new T.InstancedMesh(new T.BoxGeometry(),A.frosted(),decks.length);
+  decks.forEach(([m,c],i)=>{abutments.setMatrixAt(i,m);abutments.setColorAt(i,c)});
+  scene.add(abutments);geo.batch(abutments,250);
+  // Different decks share the same trajectory. Pack only visible hulls into
+  // one instance buffer per distance band; retain the detailed lanterns nearby.
+  const flotilla=[false,true].map(far=>{
+    const {geometry,material}=A.boat(far).children[0];
+    const m=new T.InstancedMesh(geometry,material,boats.length);
+    m.name=far?'画舫远景':'画舫';m.frustumCulled=false;
+    m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);return m;
+  });
+  const sphere=new T.Sphere(),compact=matchMedia('(max-width:700px), (pointer:coarse)').matches;
+  let lens;
+  const prepare=geo.nearWindows,districts=A.districts(scene);
+  geo.nearWindows=camera=>{lens=camera;districts(camera);prepare(camera)};
+  return {anchors,snow:A.setSnow,sail(t){
+    for(const mesh of flotilla)mesh.count=0;
     for(let [b,r,d,k,x,z] of boats){
       let u=t*.023+k,l=Math.sin(u)*d;
       b.position.set(x+Math.cos(r)*l,.16+Math.sin(t*1.62+k)*.085,z-Math.sin(r)*l);
+      sphere.center.copy(b.position);sphere.radius=b.scale.x*8;
+      if(!geo.frustum.intersectsSphere(sphere))continue;
+      const distance=b.position.distanceTo(lens.position)/b.scale.x;
+      b.far=distance>(compact?255:405)*(b.far?.90:1);
+      const mesh=flotilla[+b.far];
       b.rotation.y=r+Math.PI*smooth((.1-Math.cos(u))*5);b.rotation.x=Math.cos(t*1.68+k)*.012;
+      b.updateMatrix();mesh.setMatrixAt(mesh.count++,b.matrix);
     }
+    for(const m of flotilla){m.visible=!!m.count;m.instanceMatrix.needsUpdate=true}
   }};
 }

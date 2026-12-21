@@ -63,7 +63,11 @@ export function approaches(scene,geo,x,z,rot){
       const start=32.43,end=s>0?78:73,n=l?Math.round((end-start)/2.8):4;
       const t=i=>start+(end-start)*i/n;
       const w=d=>9.85+Math.max(0,d-50)*.052;
-      const p=(d,u,h=0)=>[d*s,2.03-(d-start)*.0085+h,u];
+      // The northeast corner terminates on the bank's tangent.
+      const p=(d,u,h=0)=>{
+        const trim=s>0?Math.max(0,(d-66)/12)*Math.max(0,u-3)*.88:0;
+        return [(d-trim)*s,2.03-(d-start)*.0085+h,u];
+      };
       for(let i=0;i<n;i++){
         const a=t(i),c=t(i+1),m=l===2?11:l?4:1;
         const strip=(d,j,h=0)=>p(d,w(d)*(j/m*2-1),h);
@@ -74,6 +78,14 @@ export function approaches(scene,geo,x,z,rot){
         }
         for(const e of [-1,1]){
           const k=(d,h,off=0)=>p(d,(w(d)+off)*e,h);
+          if(s>0&&i===n-1){
+            const tip=(u,y)=>p(c,u,y);
+            for(let j=0;j<m;j++){
+              const u=w(c)*(2*j/m-1),v=w(c)*(2*(j+1)/m-1);
+              b.quad(tip(u,-1.4),tip(v,-1.4),tip(v,.02),tip(u,.02),0xa5a195);
+              b.bar(tip(u,.055),tip(v,.055),.39,.11,edge);
+            }
+          }
           b.quad(k(a,-2.6),k(c,-2.6),k(c,0),k(a,0),0x676860);
           if(l)for(let row=0;row<4;row++){
             const low=-2.25+row*.51;

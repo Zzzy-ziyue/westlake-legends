@@ -25,12 +25,14 @@ function layout(){ // 每张卡片放进当前最短的一列
   $('#wall').replaceChildren(...C.map(c=>c.e))}
 function filter(){
   const ws=$('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  list=MAPS.filter(m=>(era==='全部'||m.era===era)&&(!zone||m.zones.includes(zone)||(zone!=='全域'&&m.zones.includes('全域')))&&
+  const all=MAPS.filter(m=>(!zone||m.zones.includes(zone)||(zone!=='全域'&&m.zones.includes('全域')))&&
     ws.every(w=>[m.title,m.zh||'',yearText(m),m.era,tr(m.era),m.source,m.note,...m.zones.map(zname)].join(' ').toLowerCase().includes(w)));
-  document.querySelectorAll('#eras button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===era));
+  list=all.filter(m=>era==='全部'||m.era===era);
+  document.querySelectorAll('#eras button').forEach(b=>{const v=b.dataset.v,n=v==='全部'?all.length:all.filter(m=>m.era===v).length;b.setAttribute('aria-pressed',v===era);b.lastChild.textContent=n;b.classList.toggle('none',!n)});
   document.querySelectorAll('#zones button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===zone));
   $('#count').textContent=L(`共 ${list.length} 种地图`,pl(list.length,'map'));$('#none').hidden=!!list.length;layout()}
-ERAS.forEach(v=>{const b=el('button','',tr(v));b.dataset.v=v;b.onclick=()=>{era=v;filter()};$('#eras').append(b)});
+// 朝代时间轴紧贴图片墙；往下翻过之后再换朝代，回到这一朝的第一张
+ERAS.forEach(v=>{const b=el('button');b.append(el('span','',tr(v)),el('small'));b.dataset.v=v;b.onclick=()=>{era=v;filter();const y=$('#wall').getBoundingClientRect().top+scrollY-$('#eras').offsetHeight-12;if(scrollY>y)scrollTo({top:y,behavior:'instant'})};$('#eras').append(b)});
 ZONES.forEach(v=>{const b=el('button');b.append(dot(v),tr(v));b.dataset.v=v;b.onclick=()=>{zone=zone===v?'':v;filter()};$('#zones').append(b)});
 $('#q').oninput=filter;
 $('#scopeMap').onclick=e=>{opener=e.currentTarget;view=[SCOPE];open(0)};

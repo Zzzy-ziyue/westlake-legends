@@ -22,64 +22,60 @@ const red=0xb43e26, redLight=0xd66035, ochre=0xd29853, gold=0xf6c66c, oxblood=0x
       stone=0xc2b8a5, chalk=0xece2ca, rock=0x8a8177, tile=0x384e52;
 
 const cached = new Map();
-const surfaceColors = new WeakMap();
-const mats = ['Timber and stone','Roof and deck'].map(name =>
-  new T.MeshLambertMaterial({name,vertexColors:true,side:T.DoubleSide}));
-let snow = 0;
-function cover(geometry) {
-  const attr = geometry.getAttribute('color');
-  const {summer,winter} = surfaceColors.get(geometry);
-  for(let i=0; i<summer.length; i++) attr.array[i] = summer[i]+(winter[i]-summer[i])*snow;
-  attr.needsUpdate=true;
+// Snow is evaluated after the warm daylight, before fog and output conversion.
+// The fragment normal is already corrected for backfaces and instance transforms.
+const snow={value:0};
+export function setSnow(w){ snow.value=T.MathUtils.clamp(w,0,1); }
+export function frosted(options={},masked=false){
+  const mat=new T.MeshLambertMaterial(options);
+  mat.customProgramCacheKey=()=>masked?'snowMask':'snowTop';
+  mat.onBeforeCompile=s=>{
+    s.uniforms.ice=snow;
+    if(masked)s.vertexShader='attribute float snowMask; varying float coat;\n'+
+      s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncoat=snowMask;');
+    s.fragmentShader='uniform float ice;\n'+(masked?'varying float coat;\n':'')+
+      s.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 upNormal=inverseTransformDirection(normal,viewMatrix);
+      float depth=ice*${masked?'coat':'1.'}*smoothstep(.20,.69,upNormal.y);
+      float lightOnSnow=clamp(.24+.70*dot(upNormal,normalize(vec3(-4.,7.,3.))),0.,1.);
+      vec3 frost=mix(vec3(.49,.627,.746),vec3(.947,.967,1.),lightOnSnow);
+      vec3 baseTint=vec3(.80,.888,1.)*dot(outgoingLight,vec3(.21,.72,.07));
+      outgoingLight=mix(outgoingLight,baseTint,smoothstep(.07,.55,depth)*.91);
+      outgoingLight=mix(outgoingLight,frost,depth*.984);
+      #include <opaque_fragment>`);
+  };
+  return mat;
 }
-// The snow treatment affects only exposed slopes and horizontal stone, never walls.
-export function setSnow(amount) {
-  const t = T.MathUtils.clamp(amount,0,1);
-  if (t===snow) return;
-  snow=t;
-  cached.forEach(model => model.children.forEach(m => {
-    if(m.material===mats[1]) cover(m.geometry);
-  }));
-}
+const finish=frosted({vertexColors:true,side:T.DoubleSide},true);
 function model(name,build) {
   if (!cached.has(name)) {
     const b=new Builder();
     build(b);
-    const group = new T.Group();
-    group.name=name;
-    b.layers.forEach(({positions,colors},index)=>{
-      if (!positions.length) return;
-      const g=new T.BufferGeometry();
-      g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-      g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-      g.computeVertexNormals();
-      g.computeBoundingSphere();
-      if(index===1) {
-        const normal = g.attributes.normal.array;
-        const frost=rgb(0xf4fbff);
-        const summer = new Float32Array(colors);
-        const winter = Float32Array.from(colors,(v,i)=>{
-          const slope=abs(normal[i-i%3+1]);
-          const weight=.50+.40*slope;
-          return v*(1-weight)+weight*frost[i%3];
-        });
-        surfaceColors.set(g,{summer,winter});
-        cover(g);
+    const group=new T.Group(); group.name=name;
+    const [plain,cap]=b.layers, count=plain.positions.length+cap.positions.length;
+    if(count){
+      const g=new T.BufferGeometry(), mask=new Uint8Array(count/3);
+      for(const [key,kind] of [['position','positions'],['color','colors']]){
+        const data=new Float32Array(count);
+        data.set(plain[kind]);data.set(cap[kind],plain[kind].length);
+        g.setAttribute(key,new T.BufferAttribute(data,3));
       }
-      const mesh=new T.Mesh(g,mats[index]);
-      mesh.name=name+' • '+mats[index].name;
-      mesh.receiveShadow=mesh.castShadow=true;
-      group.add(mesh);
-    });
+      mask.set(cap.cover,plain.positions.length/3);
+      g.setAttribute('snowMask',new T.BufferAttribute(mask,1,true));
+      g.computeVertexNormals();g.computeBoundingSphere();
+      const mesh=new T.Mesh(g,finish);mesh.name=name;
+      mesh.receiveShadow=mesh.castShadow=true;group.add(mesh);
+    }
     cached.set(name,group);
   }
   return cached.get(name).clone();
 }
 
 class Builder {
-  constructor() { this.layers=[0,1].map(()=>({positions:[],colors:[]})); }
+  constructor() { this.layers=[0,1].map(()=>({positions:[],colors:[],cover:[]})); }
   tri(a,b,c,col,exposed=false) {
-    const layer=this.layers[+exposed], color=rgb(col);
+    const layer=this.layers[exposed?1:0], color=rgb(col);
+    if(exposed){const w=Math.round(+exposed*255);layer.cover.push(w,w,w)}
     layer.positions.push(...a,...b,...c);
     layer.colors.push(...color,...color,...color);
   }
@@ -447,6 +443,7 @@ function stoneBridge(name){
 export function stoneLOD(name,build,desktop,mobile,extras){
   const lod=new T.LOD(),small=globalThis.matchMedia?.('(max-width: 700px), (pointer: coarse)').matches;
   lod.name=name;
+  lod.farGeometry=()=>model(name+' · 2',b=>build(b,0)).children[0].geometry;
   for(const distance of [0,...(small?mobile:desktop)])lod.addLevel(new T.Group(),distance,.086);
   lod.update=function(camera){
     T.LOD.prototype.update.call(this,camera);
@@ -459,6 +456,49 @@ export function stoneLOD(name,build,desktop,mobile,extras){
   };
   return lod;
 }
+// Cluster only static, opaque far levels. A cluster dissolves into its
+// original meshes before any one member can request finer geometry.
+export function districts(scene){
+  const bins=new Map(),units=[];
+  for(const o of scene.children){
+    if(!o.farGeometry||o.userData.reflect||o.name==='吴山 · 城隍阁')continue;
+    const id=Math.floor(o.position.x/980)+32*Math.floor(o.position.z/980);
+    if(!bins.has(id))bins.set(id,[]);
+    bins.get(id).push(o);
+  }
+  for(const list of bins.values()){
+    if(list.length<3)continue;
+    const group=new T.Group();
+    scene.add(group);group.add(...list);
+    const node=new T.Mesh(new T.BufferGeometry(),finish);
+    node.name='远景建筑组';node.visible=false;scene.add(node);
+    units.push({list,group,node});
+  }
+  return camera=>{
+    for(const {list,group,node} of units){
+      const far=list.every(o=>camera.position.distanceTo(o.position)>o.levels[2].distance+65);
+      if(far&&!node.geometry.attributes.position){
+        const parts=list.map(o=>{
+          o.updateMatrix();
+          return o.farGeometry().clone().applyMatrix4(o.matrix);
+        });
+        const n=parts.reduce((v,g)=>v+g.attributes.position.count,0);
+        for(const key of ['position','normal','color','snowMask']){
+          const mask=key==='snowMask',array=mask?new Uint8Array(n):new Float32Array(n*3);
+          let offset=0;
+          for(const g of parts){
+            const a=g.attributes[key].array;
+            array.set(a,offset);offset+=a.length;
+          }
+          node.geometry.setAttribute(key,new T.BufferAttribute(array,mask?1:3,mask));
+        }
+        node.geometry.computeBoundingSphere();
+      }
+      group.visible=!far;node.visible=far;
+    }
+  };
+}
+
 function archStone(b,[w,rise,span,clear,bays],broken,lod){
   const close=lod===2, mid=lod>=1,step=24/bays;
   const deck=x=>1+rise*(broken?(1-(x/12)**2)**1.4:cos(x*PI/24));
@@ -659,10 +699,23 @@ export function bridge(name) {
   });
 }
 
-export function boat() {
-  return model('西湖画舫',b=>{
+export function boat(far=false) {
+  return model(far?'画舫远景':'西湖画舫',b=>{
     const hull=[[-6.83,.52,1.22],[-5.7,1.26,.87],[-4,1.54,.77],[0,1.59,.75],[4,1.54,.77],[5.68,1.18,.86],[7.17,.24,1.34]];
     const edge=([x,w,y],s,h)=>[x*(.84+h*.16),h*y,s*w*(.69+h*.31)];
+    if(far){
+      for(let i=0;i<6;i++){
+        const a=hull[i],c=hull[i+1];
+        b.quad(edge(a,-1,1),edge(a,1,1),edge(c,1,1),edge(c,-1,1),0xb97449);
+        for(const s of [-1,1])b.quad(edge(a,s,0),edge(c,s,0),edge(c,s,1),edge(a,s,1),0x9c4130);
+      }
+      b.bar([-4,1.78,0],[4,1.78,0],2.67,2.32,0x6e4030);
+      for(const s of [-1,1]){
+        b.quad([-4.64,3.72,0],[4.64,3.72,0],[4.64,3,s*1.85],[-4.64,3,s*1.85],0x416861,true);
+        b.bar([-4.64,2.94,s*1.78],[4.64,2.94,s*1.78],.21,.18,ochre,false);
+      }
+      return;
+    }
     for(let i=0;i<hull.length-1;i++) {
       const a=hull[i],c=hull[i+1];
       b.quad(edge(a,-1,1),edge(a,1,1),edge(c,1,1),edge(c,-1,1),0xb97449);

@@ -119,7 +119,7 @@ export async function createView(canvas,events,renderUI){
   function depart(destination,path,immediate){
     paused=null;
     flight=immediate||reduce?{frame:()=>destination,duration:0,start:clock}:{...path(),start:clock};
-    moved=false;need=true;
+    moved=false;need=true;aim=grab=null;glide=[0,0];
   }
   // Free exploration: the whole lake, or one of the stops.
   function leave(pose_,immediate){
@@ -145,8 +145,8 @@ export async function createView(canvas,events,renderUI){
     changes={from:[...weights],start:clock,duration:reduce||instantly?0:1.2};need=true;
   }
   setSeason(0,true);
-  const pointers=new Map();let span=0,mid=null;
-  function manual(){flight=null;paused=null;tour=false;push=false;moved=true;need=true;events.manual()}
+  const pointers=new Map();let far=0,span=0,mid=null;
+  function manual(){flight=null;if(slot<0)arrived=true;paused=null;tour=false;push=false;moved=true;need=true;events.manual()}
   const sight=sightlines(renderer,events.sight,reduce);
   const enroute=()=>flight&&paused===null&&slot>=0&&!arrived;
   function pan(dx,dy){
@@ -155,32 +155,70 @@ export async function createView(canvas,events,renderUI){
     pose[2]=clamp(pose[2]-m*(-Math.sin(a)*dx+Math.cos(a)*dy),-2700,7500);
     pose[1]=Math.max(5,map.ground(pose[0],pose[2])+5);
   }
-  function zoom(k){if(enroute())return;manual();pose[3]=clamp(pose[3]*k,slot>=0?Math.min(22,stations[slot>>1][2][3]*.55):22,Math.min(17300,Math.max(11500,8100/camera.aspect)))}
-  function rotate(dx,dy){if(enroute()){glance[0]=clamp(glance[0]+dx*.14,-70,70);glance[1]=clamp(glance[1]+dy*.1,-20,25);return}manual();pose[4]-=dx*.23;pose[5]=clamp(pose[5]+dy*.19,3,87)}
+  // 缩放、转动先记下目标（距离、方向、俯角），每一帧靠近一点
+  let aim=null;const aimed=()=>aim||=pose.slice(3);
+  // 自由探索时像拖地图一样平移：按住的那一点始终跟着手指，松手后滑一小段再停
+  let grab=null,glide=[0,0];
+  // 屏幕上一点落在地面的位置，相对于镜头对准的点。太靠近天边的按 .4 倍俯角算，免得一动就飞出去
+  function onGround(px,py,edge){
+    const w=canvas.clientWidth,h=canvas.clientHeight,k=Math.tan(camera.fov*D/2),r=pose[3],a=pose[4]*D,e=pose[5]*D;
+    const tx=k*w/h*(2*(px+(up?0:side/2))/w-1),ty=Math.min(k*(1-2*(py+(up?side/2:0))/h),Math.tan(e*.4));
+    if(edge)return h/2*(1-Math.tan(e*.4)/k)-(up?side/2:0);
+    const t=r*Math.sin(e)/(Math.sin(e)-ty*Math.cos(e)),n=r*Math.cos(e)-t*(Math.cos(e)+ty*Math.sin(e));
+    return [Math.sin(a)*n+t*tx*Math.cos(a),Math.cos(a)*n-t*tx*Math.sin(a)];
+  }
+  function hold(x,y){
+    const off=Math.max(0,onGround(x,y,true)-y),g=onGround(x,y+off);
+    grab={x,y,to:[x,y],off,at:[pose[0]+g[0],pose[2]+g[1]]};glide=[0,0];
+  }
+  const sliding=()=>!!grab&&Math.hypot(grab.to[0]-grab.x,grab.to[1]-grab.y)>.05||Math.hypot(...glide)>pose[3]*.004;
+  function slide(dt){
+    if(grab){
+      const f=reduce?1:1-Math.exp(-dt*28),dx=(grab.to[0]-grab.x)*f,dy=(grab.to[1]-grab.y)*f;grab.x+=dx;grab.y+=dy;
+      // 从景点近处拖开时，镜头慢慢抬高、拉远，免得在树丛和屋檐里穿行
+      if(pose[3]<520||pose[5]<27){const g=aimed(),t=1-Math.exp(-Math.hypot(dx,dy)/900);if(g[0]<520)g[0]+=(520-g[0])*t;if(g[2]<27)g[2]+=(27-g[2])*t}
+      const g=onGround(grab.x,grab.y+grab.off),x=clamp(grab.at[0]-g[0],-6500,2700),z=clamp(grab.at[1]-g[1],-2700,7500),q=1-Math.exp(-dt*16);
+      if(dt>0)glide=[glide[0]+((x-pose[0])/dt-glide[0])*q,glide[1]+((z-pose[2])/dt-glide[1])*q];
+      pose[0]=x;pose[2]=z;
+    }else{
+      pose[0]=clamp(pose[0]+glide[0]*dt,-6500,2700);pose[2]=clamp(pose[2]+glide[1]*dt,-2700,7500);
+      const q=Math.exp(-dt*4.2);glide=[glide[0]*q,glide[1]*q];
+    }
+    // 高度跟着地形缓缓变；离得远时不跟，免得上下颠
+    const a=pose[4]*D,e=pose[5]*D,l=pose[3]*Math.cos(e),near=map.ground(pose[0],pose[2])+5;
+    const y=Math.max(5,lerp(near,20,clamp((pose[3]-900)/1700,0,1)),map.ground(pose[0]+Math.sin(a)*l,pose[2]+Math.cos(a)*l)+30-pose[3]*Math.sin(e));
+    pose[1]+=(y-pose[1])*(1-Math.exp(-dt*3.5));need=true;
+  }
+  function zoom(k){if(enroute())return;manual();const g=aimed();g[0]=clamp(g[0]*k,slot>=0?Math.min(22,stations[slot>>1][2][3]*.55):22,Math.min(17300,Math.max(11500,8100/camera.aspect)))}
+  function rotate(dx,dy){if(enroute()){glance[0]=clamp(glance[0]+dx*.14,-70,70);glance[1]=clamp(glance[1]+dy*.1,-20,25);return}manual();const g=aimed();g[1]-=dx*.23;g[2]=clamp(g[2]+dy*.19,3,87)}
   canvas.addEventListener('pointerdown',e=>{
-    canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);mid=null;
+    canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);mid=grab=null;glide=[0,0];
   });
   canvas.addEventListener('pointermove',e=>{
     if(!pointers.has(e.pointerId))return;
     let [x,y]=pointers.get(e.pointerId),dx=e.clientX-x,dy=e.clientY-y;pointers.set(e.pointerId,[e.clientX,e.clientY]);
     if(!dx&&!dy)return;
-    if(pointers.size===2){
+    if(pointers.size===2){grab=null;
       let [a,b]=pointers.values(),d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
-      if(mid&&d>0&&!enroute()){zoom(span/d);pan(m[0]-mid[0],m[1]-mid[1])}
+      if(mid&&d>0&&!enroute()){zoom(span/d);(slot<0?rotate:pan)(m[0]-mid[0],m[1]-mid[1])}
       mid=m;span=d;
-    }else if(e.buttons===2||e.shiftKey){if(enroute())return;manual();pan(dx,dy)}
+    }else if(slot<0){if(e.buttons===2||e.shiftKey||e.ctrlKey){grab=null;rotate(dx,dy)}else{manual();const o=canvas.getBoundingClientRect();if(!grab)hold(x-o.left,y-o.top);grab.to=[e.clientX-o.left,e.clientY-o.top];far+=Math.hypot(dx,dy);if(far>120)events.dragged()}}
+    else if(e.buttons===2||e.shiftKey){if(enroute())return;manual();pan(dx,dy)}
     else rotate(dx,dy);
   });
-  for(let k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,e=>pointers.delete(e.pointerId));
+  for(let k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,e=>{if(!pointers.delete(e.pointerId))return;mid=grab=null;if(reduce)glide=[0,0]});
   canvas.addEventListener('contextmenu',e=>e.preventDefault());
   canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY*(e.ctrlKey?.008:.00135),-.45,.45)))},{passive:false});
   function tick(ms){
     if(!active)return;
     requestAnimationFrame(tick);
-    if(document.hidden||!need&&side===sideTo&&!tour&&!push&&!glance[0]&&!glance[1]&&!changes&&(!flight||paused!==null)&&(reduce||ms-prev<32))return;
-    const dt=clamp((ms-prev)*.001,0,.1);if(flight||tour)pace(ms-prev);prev=ms;clock+=dt;
+    const live=!!aim||sliding();
+    if(document.hidden||!need&&!live&&side===sideTo&&!tour&&!push&&!glance[0]&&!glance[1]&&!changes&&(!flight||paused!==null)&&(reduce||ms-prev<32))return;
+    const dt=clamp((ms-prev)*.001,0,.1);if(flight||tour||live)pace(ms-prev);prev=ms;clock+=dt;
     if(side!==sideTo){side=Math.abs(sideTo-side)<1||reduce?sideTo:side+(sideTo-side)*Math.min(1,dt*7);applyInset();need=true}
     U.time.value=reduce?0:clock;
+    if(aim){const f=reduce?1:1-Math.exp(-dt*13);let far=0;for(const i of [0,1,2]){const d=aim[i]-pose[i+3];pose[i+3]+=d*f;far=Math.max(far,Math.abs(d)/(i?1:pose[3]*.02))}if(far<.02)aim=null;need=true}
+    if(sliding())slide(dt);
     let move=need||!!flight||tour;
     if(!pointers.size&&(glance[0]||glance[1]))for(const i of [0,1]){glance[i]*=Math.exp(-dt*1.7);if(Math.abs(glance[i])<.05)glance[i]=0;need=true}
     if(flight&&paused===null){
@@ -210,14 +248,14 @@ export async function createView(canvas,events,renderUI){
     U.far.value=lerp(1.,.2,smooth((camera.position.y-550)/2600))*lerp(1,.41,smooth((camera.position.y-3600)/4700));
     scene.fog.density=U.far.value*.00051;scene.fog.color.setRGB(U.mist.value.x,U.mist.value.y,U.mist.value.z,T.SRGBColorSpace);
     flakes.visible=!reduce&&r<1650;objects.sail(reduce&&!tour?0:clock);birds(U.time.value);
-    if(need||changes||(move&&!compact)||clock-lastMirror>(move?.061:.12)){flakes.visible=false;lake.reflect(camera);lastMirror=clock;flakes.visible=!reduce&&r<1650}
+    if(need&&!(live&&compact)||changes||(move&&!compact)||clock-lastMirror>(move?.061:.12)){flakes.visible=false;lake.reflect(camera);lastMirror=clock;flakes.visible=!reduce&&r<1650}
     renderer.render(scene,camera);
     if(move)renderUI({camera,pose,map,flight:!!flight,arrived});
     if(sight.look(camera,move||need))need=true;
     need=false;
   }
   const view={map,overview,visitStop,watch:sight.watch,setSeason,rotate,zoom,hold(){push=tour=false},get arrived(){return arrived},
-    get season(){return season},get tour(){return tour},get pose(){return pose.slice()},setPose(p){pose=p.slice();flight=null;moved=arrived=true;push=false;need=true},
+    get season(){return season},get tour(){return tour},get pose(){return pose.slice()},setPose(p){pose=p.slice();aim=grab=null;glide=[0,0];flight=null;moved=arrived=true;push=false;need=true},
     station,toggleTour,get slot(){return slot},
     redraw(){need=true},inset(px,vertical){if(px)up=vertical;sideTo=px;need=true},
     start(){requestAnimationFrame(tick)}

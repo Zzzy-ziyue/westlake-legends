@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {stoneLOD} from './architecture.js';
+import {stoneLOD,frosted} from './architecture.js';
 import {U} from './light.js';
 
 // This lower-resolution layer surrounds the original two-metre lake atlas.
@@ -86,7 +86,7 @@ function outskirts(scene,geo){
   const homes=geo.region.map.buildings;
   if(!homes.length)return;
   const levels=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),homes.length);
-  const caps=new T.InstancedMesh(new T.CylinderGeometry(.18,.707,1,4).rotateY(Math.PI/4),new T.MeshLambertMaterial(),homes.length);
+  const caps=new T.InstancedMesh(new T.CylinderGeometry(.18,.707,1,4).rotateY(Math.PI/4),frosted(),homes.length);
   const o=new T.Object3D();
   let n=0;
   for(const [x,z,w,d,yaw,H] of homes){
@@ -129,9 +129,12 @@ export function regionalTrees(scene,geo,trees,spec,sprites){
     batches.get(code).push(trees.length/3);
     trees.push(x,y-.4,z);spec.push(h,random()<.17?5:random()<.54?6:7,d<169&&random()<.012?1:0,random());
   }
-  for(const [id,ids] of batches){
-    const m=sprites(ids);
-    m.geometry.boundingSphere=new T.Sphere(new T.Vector3((id%16+.5)*1750-8000,300,((id>>4)+.5)*1750-4000),1420);
-    m.frustumCulled=true;m.name='外围林木';scene.add(m);
+  const compact=matchMedia('(max-width:700px), (pointer:coarse)').matches;
+  const woodland=[];
+  for(const ids of batches.values()){
+    const subset=ids.filter(i=>!geo.clearView(trees[i*3],trees[i*3+2],spec[i*4])&&
+      (!compact||(spec[i*4+3]*17.28)%1>.38));
+    if(subset.length)woodland.push(subset);
   }
+  sprites.forest(scene,woodland);
 }

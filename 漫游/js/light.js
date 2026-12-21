@@ -123,6 +123,28 @@ export function atmosphere(scene,renderer,bands){
       bottom+=vec3(.045,.056,.042)*(n1-.5)+rip*.063;
       bottom*=1.-smoothstep(.46,.51,side)*.23;
       if(outer)bottom=mix(bottom,vec3(.42,.57,.51)+.08*broad+winter*.13,.36);
+      // Subsurface colour only, so waves, branch reflections and ripples
+      // pass over the fish. The ellipses fit inside Huagang's mapped pool.
+      vec2 pond=zone-vec2(-742.8,1164.3);
+      if(dist<280.&&dot(pond,pond)<145.){
+        vec2 p=mat2(.916,.401,-.401,.916)*pond+.12*vec2(n2,rip);
+        for(int i=0;i<24;i++){
+          float f=float(i),k=fract(.618*f),speed=(.16+.064*k)*(1.-.59*winter);
+          float a=f*1.58+speed*time*(i<17?1.:-1.)+.11*sin(time*.7+f);
+          vec2 e=vec2(8.68,5.86)*(.28+.72*k);
+          vec2 q=p-e*vec2(cos(a),sin(a));
+          if(dot(q,q)>2.4)continue;
+          vec2 dir=normalize(e*vec2(-sin(a),cos(a)))*(i<17?1.:-1.);
+          vec2 uv=vec2(dot(dir,q),dot(vec2(-dir.y,dir.x),q))/(.91+.4*fract(f*.3827));
+          float x=uv.x,y=abs(uv.y+.2*max(0.,-x)*sin(time*5.+f+x*4.5));
+          float body=length(vec2(x-.07,y*(2.37-x)));
+          float fin=abs(y+.67*(x+.57))+.14*abs(x+1.);
+          float mask=(1.-smoothstep(.56,.67,body))+.81*(1.-smoothstep(.067,.14,fin))*(smoothstep(-1.11,-.95,x)-smoothstep(-.69,-.47,x));
+          vec3 dye=mix(vec3(.97,.115,.048),vec3(1.,.49,.083),k*k);
+          dye+=vec3(.08,.33,.27)*(1.-smoothstep(.0,.078,y))*smoothstep(-.7,.2,x);
+          bottom=mix(bottom,dye,min(.94,mask)*(.96-.135*k));
+        }
+      }
       vec3 col=mix(bottom,refl,fresnel);
       col+=.022*(n2-.5)+(.028*close)*sin(2.4*length(eye)+rip*5.+time);
       vec3 reflected=reflect(ray,vec3(0,1,0));
@@ -136,6 +158,8 @@ export function atmosphere(scene,renderer,bands){
       `+output+`}`
   }));
   water.renderOrder=1;scene.add(water);
+  mirror.layers.enable(1);
+  const hidden=[];
   const direction=new T.Vector3(),focus=new T.Vector3();
   // Reflected water occupies only the part of the mirror above its horizon.
   // Allow headroom for the displacement of the sampled wave coordinates.
@@ -149,7 +173,15 @@ export function atmosphere(scene,renderer,bands){
     const slope=direction.y/Math.max(.001,Math.hypot(direction.x,direction.z));
     const pixel=Math.max(0,Math.floor(target.height*(.451-.5*slope*camera.projectionMatrix.elements[5]+.5*camera.projectionMatrix.elements[9])));
     target.scissor.set(0,pixel,target.width,target.height-pixel);
-    water.visible=false;renderer.setRenderTarget(target);renderer.render(scene,mirror);renderer.setRenderTarget(null);water.visible=true;
+    // Keep silhouettes, bank woodland and skyline. The mirror has its own
+    // coarse terrain layer, and never submits window grids or ground cover.
+    for(const o of scene.children){
+      if(!o.visible||o.isLight||o===skydome||o.userData.reflect||o.name==='吴山 · 城隍阁')continue;
+      hidden.push(o);o.visible=false;
+    }
+    const previous=renderer.getRenderTarget();
+    try{renderer.setRenderTarget(target);renderer.render(scene,mirror)}
+    finally{renderer.setRenderTarget(previous);for(const o of hidden)o.visible=true;hidden.length=0}
   }
   return {reflect,resize(w,h){const s=Math.min(1,832/w,624/h);target.setSize(Math.round(w*s),Math.round(h*s))}};
 }

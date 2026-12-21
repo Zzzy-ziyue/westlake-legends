@@ -65,6 +65,15 @@ function foliage(){
 export function grove(scene,geo,anchors,sites){
   const {ground,field,pts,ways,shadow}=geo;
   const trees=[],spec=[];
+  // Prune along the approach to the spring and the eastern pagoda entrance.
+  const clearView=geo.clearView=(x,z,h)=>{
+    if(x> -1645&&x< -1580&&Math.abs(z+735-.176*(x+1733))<11+.56*h)return true;
+    const dx=x+1897,dz=z-3531;
+    if(dz>6&&dz<124&&Math.abs(dx-.554*dz)<16+.39*dz+h*.72)return true;
+    const a=x-1,b=z-1232;
+    return a>33&&a<225&&Math.abs(b-.287*a)<Math.max(32,63-a*.22)+h*.42&&
+      ground(x,z)+h>68+.177*a;
+  };
   function plant(x,z,h,type,kind,force=false){
     if(!force&&(field(x,z)<129||field(x,z,2)>80))return;
     if(anchors.some(([u,v,r])=>(x-u)**2+(z-v)**2<(r+h*.23)**2))return;
@@ -144,7 +153,7 @@ export function grove(scene,geo,anchors,sites){
   for(let i=0;i<trees.length/3;i++){
     const [x,y,z]=trees.slice(i*3,i*3+3),h=spec[i*4];
     if(parents[i]!==undefined){if(!spec[parents[i]*4])spec[i*4]=0;continue}
-    if(geo.blocked(x,z,h*.38)||geo.region.sample(x,z,0)||geo.region.sample(x,z,2)||(i<avenueStart&&geo.byAvenue(x,z))||trimTree(x,z,h,geo.footprints))spec[i*4]=0;
+    if(clearView(x,z,h)||geo.blocked(x,z,h*.38)||geo.region.sample(x,z,0)||geo.region.sample(x,z,2)||(i<avenueStart&&geo.byAvenue(x,z))||trimTree(x,z,h,geo.footprints))spec[i*4]=0;
     else geo.travel.mark(x,z,h*.57,y+h*1.13);
   }
   // Keep the original instance variants and seasonal colours for the groves.
@@ -182,7 +191,10 @@ export function grove(scene,geo,anchors,sites){
     g.setAttribute('fall',new T.InstancedBufferAttribute(fall,3,true));
     g.setAttribute('root',new T.InstancedBufferAttribute(roots,3));
     g.setAttribute('spec',new T.InstancedBufferAttribute(style,4));g.instanceCount=ids.length;
-    const mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;return mesh;
+    const mesh=new T.Mesh(g,mat);
+    const bounds=new T.Box3().setFromArray(roots);
+    g.boundingSphere=bounds.getBoundingSphere(new T.Sphere());g.boundingSphere.radius+=82;
+    return mesh;
   }
   let mat=new T.ShaderMaterial({uniforms:{...U,leaves:uniform(foliage()),sprigs:uniform(sprays())},side:T.DoubleSide,
     vertexShader:base+`
@@ -256,12 +268,61 @@ export function grove(scene,geo,anchors,sites){
         }
         else if(type>8.5 && winter>.82 && trunk<.2 && l<.51)discard;
       }
-      col=mix(col,vec3(.99,.993,1.),winter*smoothstep(.33,.86,l));
+      col=mix(col,vec3(.937,.962,.995),winter*smoothstep(.42,.856,l));
       col=mix(col,vec3(.31,.22,.167),trunk);
       col=haze(col,world);
       if(abs(world.x)>6290.||world.z>7200.||world.z< -2880.)col=mix(col,mist,boundary(world.xz));
       `+output+`}`});
-  nearGroves(scene,sites,pts,trees,spec,parents,mat,sprites);
+  // Catalogue contiguous sprite runs. The CPU only repacks them when a
+  // cell crosses the frustum, independently of the billboard wind animation.
+  const runs=[];
+  sprites.forest=(parent,tiles,make=sprites)=>{
+    const ids=[],cells=[];
+    for(const tile of tiles){
+      if(!tile.length)continue;
+      const start=ids.length;
+      for(const id of tile)ids.push(id);
+      cells.push({start,end:ids.length,box:new T.Box3()});
+    }
+    if(!ids.length)return;
+    const mesh=make(ids),g=mesh.geometry;
+    mesh.name='远景林木';mesh.frustumCulled=false;parent.add(mesh);
+    const pos=g.attributes.root;
+    const p=new T.Vector3();
+    for(const cell of cells){
+      for(let i=cell.start;i<cell.end;i++)cell.box.expandByPoint(p.fromBufferAttribute(pos,i));
+      cell.box.expandByScalar(80);
+    }
+    const arrays=['root','spec','fall'].map(k=>{
+      const a=g.attributes[k];a.setUsage(T.DynamicDrawUsage);
+      return [a,a.array.slice()];
+    });
+    runs.push({mesh,g,cells,arrays});
+  };
+  geo.updateGrove=(camera,frustum)=>{
+    for(const {mesh,g,cells,arrays} of runs){
+      let changed=false;
+      for(const c of cells){
+        const visible=frustum.intersectsBox(c.box);
+        if(c.on!==visible){changed=true;c.on=visible}
+      }
+      if(!changed)continue;
+      let count=0;
+      for(const c of cells)if(c.on){
+        for(const [a,v] of arrays){
+          const k=a.itemSize;
+          a.array.set(v.subarray(c.start*k,c.end*k),count*k);
+        }
+        count+=c.end-c.start;
+      }
+      g.instanceCount=count;mesh.visible=!!count;
+      for(const [a] of arrays)if(count){
+        a.clearUpdateRanges();a.addUpdateRange(0,count*a.itemSize);a.needsUpdate=true;
+      }
+    }
+  };
+  geo.plantGardens?.(trees,spec);
+  nearGroves(scene,sites.concat([['柳岸','沿湖垂柳','',[454,4,336,160,0,0]]]),pts,trees,spec,parents,mat,sprites,geo);
   regionalTrees(geo.rim,geo,trees,spec,sprites);
   // Add a few instance clusters under the new cameras using the same six
   // variants, without consuming the original woodland generator's random stream.
@@ -286,10 +347,50 @@ export function grove(scene,geo,anchors,sites){
     if(u> -1907&&v>3524)continue;
     roots.push(u,ground(u,v)-.55,v);kinds.push(7+10*rnd(),2,rnd()<.006?1:0,rnd());
   }
-  for(const [x,y,z,h,type,seed] of geo.teaPlants){
+  for(let k=0;k<245;k++){
+    const a=k*2.4,d=58+rnd()*114,x=1455+Math.sin(a)*d,z=745+Math.cos(a)*d;
+    const h=8+17*rnd();
+    if(geo.blocked(x,z,h*.23)||geo.region.sample(x,z,2)||ground(x,z)<30)continue;
+    roots.push(x,geo.surface(x,z)-.5,z);kinds.push(h,k%6===1?5:1,0,rnd());
+    geo.shadow(x,z,h*.64);geo.travel.mark(x,z,h*.55,ground(x,z)+h*1.13);
+  }
+  for(const [x,y,z,h,type,seed] of geo.teaPlants.concat(geo.templePlants||[])){
     roots.push(x,y,z);kinds.push(h,type,0,seed);
   }
-  nearGroves(geo.rim,clusters,pts,roots,kinds,[],mat,ids=>sprites(ids,roots,kinds));
+  for(let j=0;j<roots.length;j+=3)if(clearView(roots[j],roots[j+2],kinds[4*j/3]))kinds[4*j/3]=0;
+  const saplings=ids=>sprites(ids,roots,kinds);
+  saplings.forest=sprites.forest;
+  nearGroves(geo.rim,clusters,pts,roots,kinds,[],mat,saplings,geo);
+  // Fringe saplings and clustered ground cover. Use the same triangle
+  // diagonal as the land mesh, so the short shoots do not sit above a slope.
+  const low=[];
+  for(const [cx,cz,r] of [[-4635,215,192],[-4660,600,155],[-1897,3531,76],
+      [-3671,2339,190],[-91,1510,119],[1455,745,135],[-1476,-1068,125],[1,1232,129]]){
+    const ids=[];
+    for(let j=0;j<184;j++){
+      const a=rnd()*6.283,d=Math.sqrt(rnd())*r;
+      const x=cx+d*Math.cos(a),z=cz+d*Math.sin(a);
+      if(geo.blocked(x,z,1)||field(x,z,0)>100||field(x,z,2)>85||geo.region.sample(x,z,0)||
+        geo.region.sample(x,z,2)||geo.footprints.some(([u,v,w])=>(x-u)**2+(z-v)**2<(w+2)**2))continue;
+      const extent=.5+1.7*rnd();
+      for(let k=0;k<5;k++){
+        const u=x+(rnd()-.5)*extent*2.93,v=z+(rnd()-.5)*extent*2.93;
+        const h=extent*(.48+rnd()*.71);
+        ids.push(roots.length/3);roots.push(u,geo.surface(u,v)-.27*h,v);
+        kinds.push(h,6+(k%2),0,rnd()*.70);
+      }
+    }
+    if(ids.length){
+      const mesh=sprites(ids,roots,kinds);mesh.name='林下灌丛';
+      low.push(mesh);scene.add(mesh);
+    }
+  }
+  const prev=geo.updateGrove;
+  geo.updateGrove=(camera,frustum)=>{
+    prev?.(camera,frustum);
+    for(const m of low)m.visible=m.geometry.boundingSphere.distanceToPoint(camera.position)<260;
+  };
+
 }
 
 export function lotus(scene,geo,sites){
@@ -317,19 +418,38 @@ export function lotus(scene,geo,sites){
   const cone=new T.ConeGeometry(1,.195,10,1,true,0,5.88).rotateX(Math.PI);
   const shore=banks(scene,geo,sites,pads,material,cone);
   function instance(geom,items,config){
-    const m=new T.InstancedMesh(geom,material,items.length);
+    const mat=material.clone();mat.vertexColors=!!geom.attributes.color;
+    const m=new T.InstancedMesh(geom,mat,items.length);
     let count=0;
     items.forEach(([x,h,z,r,a,v],i)=>{
       obj.position.set(x,h,z);obj.scale.setScalar(r);obj.rotation.set((v-.5)*.56,a,(rand()-.5)*.36);
       if(items===pads&&shore.replace.has(i)){items[i].roll=obj.rotation.z;return}
+      if(items===buds&&shore.skipBloom?.(x,z))return;
       let col=config(obj,r,v,i);obj.updateMatrix();m.setMatrixAt(count,obj.matrix);m.setColorAt(count++,col);
     });m.count=count;group.add(m);
+    geo.batch(m,165,items===pads?1900:910);
   }
   instance(cone,pads,(o,r,v)=>new T.Color(0x297146).lerp(new T.Color(0xa3ce55),v));
-  for(let k=0;k<6;k++)instance(new T.SphereGeometry(1,6,4),buds,(o,r,v)=>{
-    let a=k*1.047,vv=r*.24;o.position.y+=r*.52;o.position.x+=vv*Math.cos(a);o.position.z+=vv*Math.sin(a);
-    o.rotation.set(0,-a,-.69);o.scale.set(.16*r,.47*r,.185*r);
-    return new T.Color(0xe34a82).lerp(new T.Color(0xffedf3),v);
+  // Folded petal fans share a stem and one draw instead of six ellipsoids.
+  const bloom=new T.BufferGeometry(),vertices=[],indices=[],colors=[];
+  for(let k=0;k<8;k++){
+    const start=vertices.length/3;
+    const v=(a,r,y,t)=>{
+      vertices.push(r*Math.cos(a),y,r*Math.sin(a));
+      colors.push(t,t*(.84+.13*y),t);
+    };
+    const a=k*Math.PI/4;
+    v(a,.026,0,.66);v(a-.53,.34,.4,.93);v(a+.53,.34,.4,.89);
+    v(a,.468,.76+.14*(k%2),1.13);v(a,.211,.51,1.21);
+    for(const j of [0,1,4,0,4,2,1,3,4,4,3,2])indices.push(start+j);
+  }
+  bloom.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  bloom.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  bloom.setIndex(indices);bloom.computeVertexNormals();
+  instance(bloom,buds,(o,r,v)=>{
+    o.rotation.set(.17*v,v*5.2,-.1);
+    return new T.Color(0xe74b7e).lerp(new T.Color(0xffeade),v);
   });
+  for(let k=0;k<5*buds.length;k++)rand(); // preserve the following flurry seed
   return ()=>{shore.bloom(U.summer.value);group.visible=U.summer.value>.1;group.scale.y=Math.max(.05,U.summer.value)};
 }
