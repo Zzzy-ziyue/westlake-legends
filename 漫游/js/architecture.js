@@ -254,11 +254,13 @@ class Builder {
   constructor() { this.layers=[0,1].map(()=>({positions:[],colors:[],cover:[]})); }
   tri(a,b,c,col,exposed=false) {
     const layer=this.layers[exposed?1:0], color=rgb(col);
-    if(exposed){const w=exposed<0?240-exposed:Math.round(+exposed*240);layer.cover.push(w,w,w)}
+    if(Array.isArray(exposed))layer.cover.push(...exposed.map(v=>Math.round(v*240)));  // 每个顶点各自的积雪厚度
+    else if(exposed){const w=exposed<0?240-exposed:Math.round(+exposed*240);layer.cover.push(w,w,w)}
     layer.positions.push(...a,...b,...c);
     layer.colors.push(...color,...color,...color);
   }
   quad(a,b,c,d,col,exposed=false) {
+    if(Array.isArray(exposed)){const [p,q,r,t]=exposed;this.tri(a,b,d,col,[p,q,t]);this.tri(d,b,c,col,[t,q,r]);return}
     this.tri(a,b,d,col,exposed); this.tri(d,b,c,col,exposed);
   }
   // Rectangular timbers, lintels, handrails and tie beams oriented along AB.
@@ -813,13 +815,22 @@ function archStone(b,[w,rise,span,clear,bays],broken,lod){
   }
   // Paving slabs follow the same profile as the cornice and balustrades.
   const rows=close?bays*(broken?4:3):bays,cols=close?(broken?13:9):3;
+  // 断桥残雪：桥顶向阳的一段雪先化，整段横向露出石面，边缘参差、渐薄，栏杆脚下留着残雪；雪也盖住石板之间的缝
+  const snowAt=(x,z)=>{
+    if(!broken)return 1;
+    const k=z/w,lo=-2.2+.6*sin(k*3.1+.7),hi=3.4+.8*sin(k*2.3+1.9)+.5*sin(k*5.7);
+    const inside=Math.min(x-lo,hi-x,(1-abs(k))*w-.22)+.25*sin(x*6.1+k*4.3)*cos(x*2.7-k*7.9);
+    const t=Math.min(1,Math.max(0,.5-inside/.8));return t*t*(3-2*t);
+  };
+  const cover=(x,u,a,c)=>[snowAt(x,a),snowAt(x,c),snowAt(u,c),snowAt(u,a)];
   for(let i=0;i<rows;i++){
     const x=-12+24*i/rows,u=-12+24*(i+1)/rows;
     const surface=(a,z,h=0)=>[a,deck(a)+h,z];
-    b.quad(surface(x,-w),surface(x,w),surface(u,w),surface(u,-w),0x87867b);
+    if(!broken)b.quad(surface(x,-w),surface(x,w),surface(u,w),surface(u,-w),0x87867b,true);
+    else for(let j=0;j<cols;j++){const a=-w+2*w*j/cols,c=-w+2*w*(j+1)/cols;b.quad(surface(x,a),surface(x,c),surface(u,c),surface(u,a),0x87867b,cover(x,u,a,c))}
     for(let j=0;j<cols;j++){
       const a=-w+2*w*j/cols,c=-w+2*w*(j+1)/cols-.016;
-      const frost=!broken||j!==Math.floor(cols/2)||x<-.6;
+      const frost=broken?cover(x,u-.014,a,c):true;
       b.quad(surface(x,a,.014),surface(x,c,.014),surface(u-.014,c,.014),surface(u-.014,a,.014),[0xbbb6aa,0xc1bcb1,0xb5b2aa,0xc4bfb3,0xbab6ae][(i*13+j*17+i*j)%5],frost);
     }
     for(const s of [-1,1]){
