@@ -140,9 +140,9 @@ export async function createView(canvas,events,renderUI){
     else{if(tour&&flight&&!arrived)paused=clock;push=false}
     tour=on;need=true;return tour;
   }
-  function setSeason(s,instantly=false){
+  function setSeason(s,instantly=false,seconds=1.2){
     season=s;
-    changes={from:[...weights],start:clock,duration:reduce||instantly?0:1.2};need=true;
+    changes={from:[...weights],start:clock,duration:reduce||instantly?0:seconds};need=true;
   }
   setSeason(0,true);
   const pointers=new Map();let far=0,span=0,mid=null;
@@ -255,6 +255,8 @@ export async function createView(canvas,events,renderUI){
     need=false;
   }
   const view={map,overview,visitStop,watch:sight.watch,setSeason,rotate,zoom,hold(){push=tour=false},get arrived(){return arrived},
+    // 正在飞的这一段走了多少，0 到 1；没在飞就是 1
+    get progress(){return flight&&flight.duration?clamp(((paused??clock)-flight.start)/flight.duration,0,1):1},
     get season(){return season},get tour(){return tour},get pose(){return pose.slice()},setPose(p){pose=p.slice();aim=grab=null;glide=[0,0];flight=null;moved=arrived=true;push=false;need=true},
     station,toggleTour,get slot(){return slot},
     redraw(){need=true},inset(px,vertical){if(px)up=vertical;sideTo=px;need=true},

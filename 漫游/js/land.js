@@ -7,7 +7,7 @@ import {sanctuaries} from './sanctuaries.js';
 import {regionMap,riverside} from './region.js';
 import {stages,approaches,displaced,travelField} from './stages.js';
 import * as T from '../vendor/three.module.min.js';
-import {base,output,U,uniform} from './light.js';
+import {base,hillside,output,U,uniform} from './light.js';
 import * as A from './architecture.js';
 
 let seed=982013;
@@ -175,29 +175,7 @@ export function land(scene,geo){
       vec3 mask=inside?texture2D(shore,uv).rgb:texture2D(region,area).rgb;
       if(mask.r>(inside?.50:.61))discard;
       float d=length(world-cameraPosition);
-      float softness=fbm(world.xz*.008);
-      float rough=fbm(world.xz*.097);
-      float light=dot(normalize(norm),normalize(vec3(-.7,.77,.42)));
-      vec3 turf=mix(grass,nearHill,softness*.64);
-      vec3 mountain=mix(nearHill,farHill,smoothstep(14.,300.,world.y)*.6+softness*.42);
-      vec3 col=mix(turf,mountain,smoothstep(1.,47.,world.y));
-      col*=.66+.48*light+(rough-.5)*.3+softness*.15;
-      float close=1.-smoothstep(310.,1120.,d);
-      float meadow=smoothstep(7.,49.,world.y)*close;
-      // Warm patches of loam, flecks of gravel and fallen leaves, in metres.
-      if(close>0.){
-        vec2 p=world.xz;
-        float clump=noise(p*.38+rough*2.5);
-        float grain=noise(p*2.3)*.6+noise(p*5.3)*.4;
-        vec3 soil=mix(vec3(.47,.392,.285),vec3(.72,.63,.418),clump);
-        vec3 herbs=mix(vec3(.385,.50,.244),vec3(.65,.722,.367),rough);
-        herbs+=autumn*vec3(.186,-.08,-.065)-summer*vec3(.119,.07,.032);
-        float bareSoil=smoothstep(.465,.759,.33*softness+.37*rough+.3*clump);
-        vec3 mat=mix(herbs,soil,bareSoil);
-        mat=mix(mat,vec3(.744,.685,.57),smoothstep(.746,.901,grain)*.69);
-        mat+=.144*(grain-.5)+.13*(clump-.5);
-        col=mix(col,mat*(.68+.40*light),(.15*close+.57*meadow)*(1.-winter));
-      }
+      ${hillside}
       col=mix(col,vec3(.86,.80,.67),smoothstep(.0,.92,mask.b)*.94);
       col=mix(vec3(.68,.65,.54),col,smoothstep(.50,.519,mask.g));
       vec3 snow=mix(vec3(.718,.816,.889),vec3(.976,.986,1.),clamp(.24+.70*light,0.,1.));
@@ -330,7 +308,7 @@ function buildings(scene,geo){
   const hip=new T.CylinderGeometry(.18,.707,1,4).rotateY(Math.PI/4).translate(0,.43,0);
   const compact=matchMedia('(max-width:700px), (pointer:coarse)').matches;
   function batch(data,g,canSnow=false){
-    let m=new T.InstancedMesh(g,canSnow?A.frosted():new T.MeshLambertMaterial(),data.length);let n=0;
+    let m=new T.InstancedMesh(g,canSnow?A.frosted():data===wall?A.winterWall():new T.MeshLambertMaterial(),data.length);let n=0;
     const o=new T.Object3D();
     data.forEach(([x,y,z,w,h,d,a,c],i)=>{
       const brightness=(data===wall||canSnow) ? .78+rand()*.31:data[i][8];
@@ -458,6 +436,46 @@ export function landmarks(scene,geo){
     m.name=far?'画舫远景':'画舫';m.frustumCulled=false;
     m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);return m;
   });
+  // Thin, tapered traces of displaced water share the near boat transforms.
+  const lines=[],alpha=[];
+  // The dark contact band tapers at both stems and fades out into the wake.
+  const keel=[[-6.37,0],[-5.84,.75],[-4.87,1.20],[-3.36,1.38],[0,1.424],[3.42,1.38],[4.98,1.171],[5.78,.76],[6.69,0]];
+  for(const side of [-1,1])for(let i=1;i<keel.length;i++){
+    const point=(j,out)=>{
+      const [x,w]=keel[j];
+      lines.push(x,0,side*w*(out?1.48:.60));
+      alpha.push(out?0:-.46*Math.min(1,w));
+    };
+    point(i-1,0);point(i,0);point(i,1);point(i-1,0);point(i,1);point(i-1,1);
+  }
+  for(const s of [-1,1])for(let band=0;band<2;band++){
+    const edge=(t,v)=>{
+      const w=Math.sin(Math.PI*t),d=1.25+band*.26+.38*t*t;
+      alpha.push((band?.21:.44)*w*(1-.25*t));
+      lines.push(6.46-t*14,0,s*(d-.96*Math.exp(-t*12)+v*w*(.049+.047*t)+.026*Math.sin(t*24+band)));
+    };
+    for(let j=0;j<23;j++){
+      const u=j/23,v=(j+1)/23;
+      edge(u,-1);edge(v,-1);edge(v,1);edge(u,-1);edge(v,1);edge(u,1);
+    }
+  }
+  const trace=new T.BufferGeometry();
+  trace.setAttribute('position',new T.Float32BufferAttribute(lines,3));
+  trace.setAttribute('strength',new T.Float32BufferAttribute(alpha,1));
+  const wake=new T.InstancedMesh(trace,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{time:U.time},
+    vertexShader:`attribute float strength;varying float foam;uniform float time;
+    void main(){
+      vec3 p=position;p.z+=.032*sin(time*1.7+3.*p.x);
+      vec4 pos=instanceMatrix*vec4(p,1.);pos.y=.049;
+      foam=strength*(strength<0.?1.:.71+.27*sin(time*1.97+5.*p.x))*(1.-smoothstep(99.,282.,distance(pos.xyz,cameraPosition)));
+      gl_Position=projectionMatrix*viewMatrix*pos;
+    }`,
+    fragmentShader:`varying float foam;
+    void main(){gl_FragColor=vec4(foam<0.?vec3(.061,.173,.175):vec3(.893,.973,.938),abs(foam));}`
+  }),boats.length);
+  wake.material.forceSinglePass=true;wake.frustumCulled=false;wake.renderOrder=3;
+  wake.name='船侧水痕';wake.instanceMatrix=flotilla[0].instanceMatrix;scene.add(wake);
   const sphere=new T.Sphere(),compact=matchMedia('(max-width:700px), (pointer:coarse)').matches;
   let lens;
   const prepare=geo.nearWindows,districts=A.districts(scene);
@@ -475,6 +493,7 @@ export function landmarks(scene,geo){
       b.rotation.y=r+Math.PI*smooth((.1-Math.cos(u))*5);b.rotation.x=Math.cos(t*1.68+k)*.012;
       b.updateMatrix();mesh.setMatrixAt(mesh.count++,b.matrix);
     }
+    wake.count=flotilla[0].count;wake.visible=wake.count>0&&lens.position.y<290;
     for(const m of flotilla){m.visible=!!m.count;m.instanceMatrix.needsUpdate=true}
   }};
 }

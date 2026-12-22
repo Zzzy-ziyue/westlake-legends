@@ -395,15 +395,14 @@ export function grove(scene,geo,anchors,sites){
 
 export function lotus(scene,geo,sites){
   const {field,pts}=geo;
-  const group=new T.Group();scene.add(group);
-  let pads=[],buds=[];
+  const pads=[];let budCount=0;
   function bed(x,z,r){
     for(let i=0;i<r*4;i++){
       let a=rand()*6.28,d=Math.sqrt(rand())*r,X=x+Math.cos(a)*d,Z=z+Math.sin(a)*d*.72;
       if(field(X,Z)>124)continue;
       let h=rand()*.7+.2,rr=rand()*1.8+.84;
       pads.push([X,h,Z,rr,rand()*6.29,rand()]);
-      if(rand()<.25)buds.push([X,h,Z,rr,rand()*6.29,rand()]);
+      if(rand()<.25){pads.at(-1)[6]=true;budCount++;rand();rand()}
     }
   }
   for(let [a,b,d] of [[-1705,-722,13],[-1686,-735,11],[-1699,-749,8],[-1696,-712,6],[-1676,-716,7],[-1677,-741,9],[-1710,-739,9],[-1093,-99,14],[-1086,-184,20]])bed(a,b,d);
@@ -414,42 +413,8 @@ export function lotus(scene,geo,sites){
       if(field(X,Z)>76&&field(X,Z)<121&&rand()<.45)bed(X,Z,8+rand()*28);
     }
   }
-  const obj=new T.Object3D(),material=new T.MeshLambertMaterial({side:T.DoubleSide});
-  const cone=new T.ConeGeometry(1,.195,10,1,true,0,5.88).rotateX(Math.PI);
-  const shore=banks(scene,geo,sites,pads,material,cone);
-  function instance(geom,items,config){
-    const mat=material.clone();mat.vertexColors=!!geom.attributes.color;
-    const m=new T.InstancedMesh(geom,mat,items.length);
-    let count=0;
-    items.forEach(([x,h,z,r,a,v],i)=>{
-      obj.position.set(x,h,z);obj.scale.setScalar(r);obj.rotation.set((v-.5)*.56,a,(rand()-.5)*.36);
-      if(items===pads&&shore.replace.has(i)){items[i].roll=obj.rotation.z;return}
-      if(items===buds&&shore.skipBloom?.(x,z))return;
-      let col=config(obj,r,v,i);obj.updateMatrix();m.setMatrixAt(count,obj.matrix);m.setColorAt(count++,col);
-    });m.count=count;group.add(m);
-    geo.batch(m,165,items===pads?1900:910);
-  }
-  instance(cone,pads,(o,r,v)=>new T.Color(0x297146).lerp(new T.Color(0xa3ce55),v));
-  // Folded petal fans share a stem and one draw instead of six ellipsoids.
-  const bloom=new T.BufferGeometry(),vertices=[],indices=[],colors=[];
-  for(let k=0;k<8;k++){
-    const start=vertices.length/3;
-    const v=(a,r,y,t)=>{
-      vertices.push(r*Math.cos(a),y,r*Math.sin(a));
-      colors.push(t,t*(.84+.13*y),t);
-    };
-    const a=k*Math.PI/4;
-    v(a,.026,0,.66);v(a-.53,.34,.4,.93);v(a+.53,.34,.4,.89);
-    v(a,.468,.76+.14*(k%2),1.13);v(a,.211,.51,1.21);
-    for(const j of [0,1,4,0,4,2,1,3,4,4,3,2])indices.push(start+j);
-  }
-  bloom.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-  bloom.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  bloom.setIndex(indices);bloom.computeVertexNormals();
-  instance(bloom,buds,(o,r,v)=>{
-    o.rotation.set(.17*v,v*5.2,-.1);
-    return new T.Color(0xe74b7e).lerp(new T.Color(0xffeade),v);
-  });
-  for(let k=0;k<5*buds.length;k++)rand(); // preserve the following flurry seed
-  return ()=>{shore.bloom(U.summer.value);group.visible=U.summer.value>.1;group.scale.y=Math.max(.05,U.summer.value)};
+
+  // Former leaf roll and six per-petal rolls. Do not move the flurry stream.
+  for(let k=0;k<pads.length+6*budCount;k++)rand();
+  return banks(scene,geo,sites,pads);
 }

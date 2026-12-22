@@ -15,6 +15,8 @@ const whereOf=(t,n)=>{const s=SITES.find(s=>s.stories.includes(t)),k=s?.name.rep
 const hash=()=>{try{return decodeURIComponent(location.hash.slice(1))}catch{return''}};
 // 二十处都在路线上，次序照 route.js。值为 [名称, 坐标名, 标记离地的高度]
 const TIP={断桥:12,保俶塔:100,平湖秋月:18,苏小小墓:14,岳王庙:32,曲院风荷:17,双峰插云:29,灵隐寺与飞来峰:['灵隐寺',68],龙井:28,虎跑:29,六和塔:125,八卦田:13,吴山城隍阁:['城隍阁',98],柳浪闻莺:29,雷峰塔:151,净慈寺:30,花港观鱼:17,苏堤:['压堤桥',10],湖心亭:28,三潭印月:8};
+// 自动漫游时各站的季节：0 春 1 夏 2 秋 3 冬。断桥残雪、平湖秋月、曲院风荷、苏堤春晓照景名；龙井是春茶，六和塔是钱塘秋潮，湖心亭是张岱看雪；其余各站和前后保持一致，免得来回换
+const SEASON={断桥:3,保俶塔:3,平湖秋月:2,苏小小墓:2,岳王庙:1,曲院风荷:1,双峰插云:1,灵隐寺与飞来峰:1,龙井:0,虎跑:0,六和塔:2,八卦田:2,吴山城隍阁:2,柳浪闻莺:0,雷峰塔:0,净慈寺:0,花港观鱼:0,苏堤:0,湖心亭:3,三潭印月:2};
 const PLACES=stations.map(([n])=>[n,...[TIP[n]].flat().length>1?TIP[n]:[n,TIP[n]]]);
 // 沿线漫游走哪条线路：全线二十站，或 主页/线路.js 里写了 in3d 的线路。way 是各站在 stations 里的序号
 const FULL={name:'全线二十站',in3d:stations.map(([at])=>({at}))},LINES=[FULL,...(window.ROUTES||[]).filter(r=>r.in3d)];
@@ -41,7 +43,7 @@ function lay(){dots=way.map((_,i)=>{const n=nth(i),b=el('button');b.ariaLabel=`$
 function setLine(l){line=l;way=l.in3d.map(s=>stations.findIndex(([n])=>n===s.at));END=way.length;$('line').textContent=tr(l.name);[...$('lines').children].forEach((li,i)=>li.firstChild.setAttribute('aria-pressed',LINES[i]===l));lay()}
 // 线路选单：点开后列出各条线路和站数，选好、点别处或按 Esc 就收起
 const unfold=on=>{$('lines').hidden=!on;$('line').ariaExpanded=on};
-$('lines').append(...LINES.map(l=>{const li=el('li'),b=el('button');b.append(el('span','',tr(l.name)),...(l.mark?[el('em','mk',tr(l.mark))]:[]),el('small','',L(l.in3d.length+' 站',l.in3d.length+' stops')));b.onclick=()=>{unfold(false);$('line').focus({preventScroll:true});halt();setLine(l);go(0)};li.append(b);return li}));
+$('lines').append(...LINES.map(l=>{const li=el('li'),b=el('button');b.append(el('span','',tr(l.name)),...(l.mark?[el('em','mk',tr(l.mark))]:[]),el('small','',L(l.in3d.length+' 站',l.in3d.length+' stops')));b.onclick=()=>{unfold(false);$('line').focus({preventScroll:true});halt();begun=picked=false;setLine(l);go(0)};li.append(b);return li}));
 $('line').onclick=()=>unfold($('lines').hidden);
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#route'))unfold(false)},true);
 $('route').addEventListener('keydown',e=>{const l=[...$('lines').querySelectorAll('button')],i=l.indexOf(document.activeElement);
@@ -75,9 +77,9 @@ const play=on=>{if(view?.toggleTour)playing(view.toggleTour(on))},halt=()=>{view
 // 沿线漫游：去第 i 站，自动漫游的状态不变
 function go(i,now){if(!view)return;resume=false;shut();free=false;at=i;if(i<END){here=nth(i);view.station(way[i]*2,now)}else{here='西湖全景';halt();view.overview(now)}bar();card()}
 // 自由探索：去 PLACES 里的一处，不写就看全湖
-function visit(p,now){if(!view?.overview)return;resume=false;shut();halt();free=true;here=p?p[0]:'西湖全景';const i=PLACES.indexOf(p),j=way.indexOf(i);if(i>=0&&j>=0)at=j;p?view.visitStop(i,now):view.overview(now);bar();card()}
+function visit(p,now){if(!view?.overview)return;resume=false;shut();halt();begun=picked=false;free=true;here=p?p[0]:'西湖全景';const i=PLACES.indexOf(p),j=way.indexOf(i);if(i>=0&&j>=0)at=j;p?view.visitStop(i,now):view.overview(now);bar();card()}
 $('prev').onclick=()=>go(Math.max(0,at-1));$('next').onclick=()=>go(onward());
-$('tour').onclick=()=>{if(!view)return;const on=!view.tour;if(on&&at===END)go(0);play(on)};
+$('tour').onclick=()=>{if(!view)return;const on=!view.tour;if(on){if(at===END){picked=false;go(0)}begun=true}play(on)};
 $('toTour').onclick=()=>free&&go(at===END?0:at);$('toFree').onclick=()=>free||visit();$('back').onclick=()=>visit();
 $('in').onclick=()=>view?.zoom?.(.76);$('out').onclick=()=>view?.zoom?.(1.31);
 $('places').append(...PLACES.map(p=>{const b=el('button','',nameOf(p[0]));b.onclick=()=>visit(p);return b}));
@@ -89,7 +91,7 @@ const marks=PLACES.map((p,i)=>{const b=el('button','mark'),t=el('span','',nameOf
   return{b,p,v:new Vector3(),on:false,text:false,side:1,seen:null,miss:0,off:-1e3}}),v=new Vector3();
 const UI=['mode','route','top','zoom','seasons','card','walk','mini','read'].map($);
 let was='',last,from=null; // from：自由探索时到达的位置，拖离这里就不再算在这一处
-function redraw(s){last=s;const{camera,pose,map,flight,arrived}=s;
+function redraw(s){last=s;const{camera,pose,map,flight,arrived}=s;suit();
   view.moving=flight;const key=[flight,arrived,at,here,free].join();if(key!==was){was=key;card();bar()}
   if(flight||!free)from=null;else if(here!=='西湖全景'){from||=pose.slice();const q=map.pts[PLACES.find(p=>p[0]===here)[1]];if(Math.hypot(pose[0]-from[0],pose[2]-from[2])>450||Math.hypot(pose[0]-q[0],pose[2]-q[1])>1500){here='西湖全景';card();bar();was=''}}
   place();
@@ -115,8 +117,12 @@ function sight(seen){for(const [m,q] of seen){const now={drop:q[0]&&q[1]&&q[2]+q
   if(last)place();return marks.some(m=>m.miss)}
 
 // ---- 四季、景点表、其他按钮 ----
-const tint=['#e7a3a8','#8fb98a','#d9924f','#a9c4d4'],season=[...'春夏秋冬'].map((x,i)=>{const b=el('button','',tr(x));b.style.setProperty('--c',tint[i]);b.ariaPressed=!i;b.onclick=()=>change(i);$('seasons').append(b);return b});
-function change(i,now){if(!view?.setSeason)return;view.setSeason(i,now);season.forEach((b,j)=>b.ariaPressed=j===i)}
+const tint=['#e7a3a8','#8fb98a','#d9924f','#a9c4d4'],season=[...'春夏秋冬'].map((x,i)=>{const b=el('button','',tr(x));b.style.setProperty('--c',tint[i]);b.ariaPressed=!i;b.onclick=()=>pick(i);$('seasons').append(b);return b});
+function change(i,now,slow){if(!view?.setSeason)return;view.setSeason(i,now,slow);season.forEach((b,j)=>b.ariaPressed=j===i)}
+// 自动漫游按 SEASON 换季节，飞到半路时慢慢变；开始以后用户自己选过季节，就一直用用户选的，直到换线路、从头再走或去自由探索
+let begun=false,picked=false;
+const pick=i=>{picked=begun;change(i)};
+function suit(){if(!view?.tour||free||picked||at>=END||!view.arrived&&view.progress<.4)return;const s=SEASON[here];if(s!=null&&s!==view.season)change(s,false,2.6)}
 // 右下角的小地图：自由探索时画全部二十处，沿线漫游时画所选线路的各站；虚线是路线，深色扇形是镜头的位置和方向
 const MAP=[-5150,-2560,6950,8080],NUDGE={断桥:[60,40],保俶塔:[-70,-40],苏小小墓:[60,0],岳王庙:[-40,-60],曲院风荷:[-60,40],雷峰塔:[40,-40],净慈寺:[40,90],柳浪闻莺:[0,0]};let me,drawn=''; // NUDGE：圆点挨得太近，稍微挪开
 const shown=()=>free?PLACES:way.map(i=>PLACES[i]);
@@ -130,13 +136,13 @@ $('help').onclick=()=>$('about').showModal();$('expand').hidden=!document.fullsc
 $('expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen();
 document.addEventListener('fullscreenchange',()=>$('expand').textContent=tr(document.fullscreenElement?'退出全屏':'全屏'));
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))shut();if(!view?.overview||document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('#read'))return;if(e.key===' '&&e.target.closest('button,a'))return;
-  const f={1:()=>change(0),2:()=>change(1),3:()=>change(2),4:()=>change(3),ArrowUp:()=>view.rotate(0,32),ArrowDown:()=>view.rotate(0,-32),ArrowLeft:()=>view.rotate(-38,0),ArrowRight:()=>view.rotate(38,0),'-':$('out').onclick,'+':$('in').onclick,'=':$('in').onclick,' ':()=>free||$('tour').onclick()}[e.key];if(f){e.preventDefault();f()}});
+  const f={1:()=>pick(0),2:()=>pick(1),3:()=>pick(2),4:()=>pick(3),ArrowUp:()=>view.rotate(0,32),ArrowDown:()=>view.rotate(0,-32),ArrowLeft:()=>view.rotate(-38,0),ArrowRight:()=>view.rotate(38,0),'-':$('out').onclick,'+':$('in').onclick,'=':$('in').onclick,' ':()=>free||$('tour').onclick()}[e.key];if(f){e.preventDefault();f()}});
 
 // ---- 打开页面：#景点=断桥、#故事=XH-013、#线路=西湖十景 直接到那里 ----
 const placeOf=id=>PLACES.findIndex(([n])=>storiesAt(n).some(t=>t.id===id)),[k,q]=hash().split('=');
 let goal=k==='故事'?placeOf(q):k==='景点'?PLACES.findIndex(([n])=>n===(OLD[q]||q)):-1;const whole=q==='西湖全景'||k==='故事'&&goal<0&&storiesAt('西湖全景').some(t=>t.id===q);
 if(goal<0)goal=0;setLine(LINES.find(l=>l.name===(KEPT?.line||k==='线路'&&q))||FULL);at=line===FULL?goal:Math.min(KEPT?.at||0,END-1);here=nth(at);
-const want=k==='故事'&&SITES.flatMap(s=>s.stories).find(t=>t.id===q),still=i=>$('still').style.backgroundImage=`url("data/stops/${i+1}.jpg?v=4")`;
+const want=k==='故事'&&SITES.flatMap(s=>s.stories).find(t=>t.id===q),still=i=>$('still').style.backgroundImage=`url("data/stops/${i+1}.jpg?v=5")`;
 window.whereNow=()=>story?'故事='+story.id:here?'景点='+here:'';
 window.keepNow=()=>({line:line.name,free,at,here,arrived:view?.arrived,pose:view?.pose,season:view?.season||0,story:story?.id,spot:story?spotOf('#rb'):null,open:document.querySelector('dialog[open]')?.id});
 still(way[at]);bar();

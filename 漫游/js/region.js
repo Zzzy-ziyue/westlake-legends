@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {stoneLOD,frosted} from './architecture.js';
+import {stoneLOD,frosted,winterWall} from './architecture.js';
 import {U} from './light.js';
 
 // This lower-resolution layer surrounds the original two-metre lake atlas.
@@ -85,7 +85,7 @@ function crossing(scene,geo){
 function outskirts(scene,geo){
   const homes=geo.region.map.buildings;
   if(!homes.length)return;
-  const levels=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),homes.length);
+  const levels=new T.InstancedMesh(new T.BoxGeometry(),winterWall(),homes.length);
   const caps=new T.InstancedMesh(new T.CylinderGeometry(.18,.707,1,4).rotateY(Math.PI/4),frosted(),homes.length);
   const o=new T.Object3D();
   let n=0;
